@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileImage, FileSpreadsheet, FileText } from "lucide-react";
+import { ArrowLeft, FileImage, FileSpreadsheet, FileText, PencilLine } from "lucide-react";
 import { toExistingLots } from "@/components/holdings/existing-lots";
 import { ImportFlowDialog, type InitialFile } from "@/components/holdings/import-dialog";
 import type { Mode } from "@/components/holdings/import-preview";
@@ -21,7 +21,7 @@ const SOURCES = [
   { id: "pdf", icon: FileText, label: "PDF", hint: "A brokerage statement or positions report", accept: "application/pdf,.pdf" },
 ] as const;
 
-/** The three ways to bring in a portfolio. Choosing a file opens the same import preview as the Import button on Holdings. */
+/** The ways to bring in a portfolio. Choosing a file opens the same import preview as the Import button on Holdings. */
 export function UploadView() {
   const router = useRouter();
   const state = usePortfolio();
@@ -53,6 +53,12 @@ export function UploadView() {
     setOpen(true);
   };
 
+  // No file: start an empty portfolio (keeps an existing one) and enter holdings by hand on the Holdings page.
+  const startManual = () => {
+    startEmptyPortfolio();
+    router.push("/holdings");
+  };
+
   const onOpenChange = (o: boolean) => {
     setOpen(o);
     if (!o && imported) router.push("/dashboard");
@@ -66,7 +72,7 @@ export function UploadView() {
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">Upload your own portfolio</h1>
         <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
-          Choose where your holdings are coming from. You will review everything before anything is saved, and missing sectors and maturities are filled in for you.
+          Choose where your holdings are coming from, or type them in yourself. You will review everything before anything is saved, and missing sectors and maturities are filled in for you.
         </p>
       </section>
 
@@ -93,7 +99,7 @@ export function UploadView() {
         </section>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {SOURCES.map(({ id, icon: Icon, label, hint, accept }) => (
           <button
             key={id}
@@ -106,6 +112,15 @@ export function UploadView() {
             <span className="min-h-10 max-w-xs text-sm text-muted-foreground">{hint}</span>
           </button>
         ))}
+        <button
+          type="button"
+          onClick={startManual}
+          className="panel flex min-h-72 flex-col items-center justify-center gap-3 p-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"
+        >
+          <PencilLine className="size-10 text-primary" strokeWidth={1.5} />
+          <span className="text-2xl font-semibold tracking-tight">Make manual entries</span>
+          <span className="min-h-10 max-w-xs text-sm text-muted-foreground">Type in your holdings one by one</span>
+        </button>
       </section>
 
       <p className="text-[11px] text-muted-foreground">
