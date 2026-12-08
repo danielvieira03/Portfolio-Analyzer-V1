@@ -44,6 +44,20 @@ describe("runPriceRefresh", () => {
     expect(fetchPrices).toHaveBeenCalledOnce();
   });
 
+  it("a forced run right after an edit fills the new holding's dividend, even though prices are fresh", async () => {
+    const store = setup({ updatedAt: "2026-10-18T11:59:00.000Z" });
+    store.update((doc) => addHolding(doc, { ticker: "NEWCO", name: "NewCo", assetClass: "Equities", sector: "Energy", shares: 10, costBasisPerShare: 5, currentPrice: 5 } as never).doc);
+    const added = () => store.getSnapshot().doc.holdings.find((h) => h.ticker === "NEWCO")!;
+    expect(added().dividend ?? null).toBeNull();
+    const fetchPrices = vi.fn(async () => ({
+      status: "ok" as const,
+      profiles: Object.fromEntries(tickersOf(store).map((t) => [t, { ...profile(50), dividend: t === "NEWCO" ? 2 : 0 }])),
+    }));
+    expect((await runPriceRefresh(false, { store, fetchPrices, now: () => now })).status).toBe("fresh"); // the timer would wait
+    expect((await runPriceRefresh(true, { store, fetchPrices, now: () => now })).status).toBe("updated");
+    expect(added().dividend).toBe(2);
+  });
+
   it("refreshes when the last refresh is an hour old", async () => {
     const store = setup({ updatedAt: "2026-10-18T11:00:00.000Z" });
     const fetchPrices = vi.fn(async () => answer(store));

@@ -19,6 +19,7 @@ import { fieldErrors, holdingSchema, SECTOR_OPTIONS, type HoldingInput } from "@
 import { mergePositions, type Lot } from "@/lib/portfolio/calc";
 import type { DuplicateChoice } from "@/lib/portfolio/ledger";
 import { addHoldingToPortfolio, saveHoldingInPortfolio } from "@/lib/storage/browser";
+import { refreshPrices } from "@/lib/storage/browser-refresh";
 import type { HoldingClass, Position } from "@/lib/portfolio/types";
 import { useTickerAutofill } from "./use-ticker-autofill";
 
@@ -150,6 +151,9 @@ function FormBody({
       setErrors(exists);
       return;
     }
+    // Fill the new/changed holding's dividend, sector and fund weights now, not at the next timer refresh.
+    // Quiet on failure: the timer refresh tries again anyway.
+    void refreshPrices(true).catch(() => {});
     close();
   };
 
