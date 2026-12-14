@@ -2,8 +2,8 @@
 // already knows, so Claude is never asked (and nothing is spent) when you hold one of them.
 // Inserted into the database once; funds Claude finds later are added there too.
 //
-// Bond figures were read from the issuers' pages: iShares (ishares.com, as of Oct 15, 2026) and
-// Vanguard (Vanguard's own product pages, as of Sep 30, 2026). The Maturity bucket follows the app's
+// Bond figures were read from the issuers' pages: iShares (ishares.com, effective duration as of Dec 11, 2026) and
+// Vanguard (Vanguard's own product pages, average duration as of Oct 31, 2026; Vanguard updates monthly). Refreshed 2026-12-14. The Maturity bucket follows the app's
 // rule on AVERAGE MATURITY (Short under ~3 years, Medium 3 to 10, Long over 10); `duration` is the
 // fund's average / effective duration in years, saved but not shown anywhere yet.
 
@@ -27,31 +27,31 @@ const alt = (ticker: string, name: string, subtype: string): LibraryFund => ({
 
 export const FUND_LIBRARY: LibraryFund[] = [
   // Short-term
-  bond("SGOV", "iShares 0-3 Month Treasury Bond ETF", "Short-term", 0.11),
+  bond("SGOV", "iShares 0-3 Month Treasury Bond ETF", "Short-term", 0.1),
   bond("SHY", "iShares 1-3 Year Treasury Bond ETF", "Short-term", 1.81),
   bond("VGSH", "Vanguard Short-Term Treasury ETF", "Short-term", 1.8),
   bond("BSV", "Vanguard Short-Term Bond ETF", "Short-term", 2.6),
   // Average maturity 3.1 years, right on the line; kept Short-term (duration 2.7, and the app already showed it so).
   bond("VCSH", "Vanguard Short-Term Corporate Bond ETF", "Short-term", 2.7),
   // Medium-term
-  bond("HYG", "iShares iBoxx $ High Yield Corporate Bond ETF", "Medium-term", 3.2),
-  bond("IEI", "iShares 3-7 Year Treasury Bond ETF", "Medium-term", 4.22),
-  bond("TIP", "iShares TIPS Bond ETF", "Medium-term", 6.19),
+  bond("HYG", "iShares iBoxx $ High Yield Corporate Bond ETF", "Medium-term", 3.15),
+  bond("IEI", "iShares 3-7 Year Treasury Bond ETF", "Medium-term", 4.24),
+  bond("TIP", "iShares TIPS Bond ETF", "Medium-term", 6.24),
   bond("BIV", "Vanguard Intermediate-Term Bond ETF", "Medium-term", 5.9),
-  bond("GOVT", "iShares U.S. Treasury Bond ETF", "Medium-term", 5.49),
+  bond("GOVT", "iShares U.S. Treasury Bond ETF", "Medium-term", 5.56),
   bond("VCIT", "Vanguard Intermediate-Term Corporate Bond ETF", "Medium-term", 5.9),
-  bond("MBB", "iShares MBS ETF", "Medium-term", 5.75),
-  bond("BNDX", "Vanguard Total International Bond ETF", "Medium-term", 6.4),
+  bond("MBB", "iShares MBS ETF", "Medium-term", 5.64),
+  bond("BNDX", "Vanguard Total International Bond ETF", "Medium-term", 6.5),
   bond("AGG", "iShares Core U.S. Aggregate Bond ETF", "Medium-term", 5.7),
   bond("BND", "Vanguard Total Bond Market ETF", "Medium-term", 5.7),
-  bond("IEF", "iShares 7-10 Year Treasury Bond ETF", "Medium-term", 6.85),
+  bond("IEF", "iShares 7-10 Year Treasury Bond ETF", "Medium-term", 6.92),
   // Long-term
-  bond("LQD", "iShares iBoxx $ Investment Grade Corporate Bond ETF", "Long-term", 7.59),
-  bond("BLV", "Vanguard Long-Term Bond ETF", "Long-term", 12.4),
-  bond("VCLT", "Vanguard Long-Term Corporate Bond ETF", "Long-term", 11.6),
-  bond("TLT", "iShares 20+ Year Treasury Bond ETF", "Long-term", 14.85),
-  // iShares product page, Oct 16, 2026: effective duration 6.32 yrs, weighted average maturity 10.48 yrs (over 10, so Long-term).
-  bond("EMB", "iShares J.P. Morgan USD Emerging Markets Bond ETF", "Long-term", 6.32),
+  bond("LQD", "iShares iBoxx $ Investment Grade Corporate Bond ETF", "Long-term", 7.58),
+  bond("BLV", "Vanguard Long-Term Bond ETF", "Long-term", 12.6),
+  bond("VCLT", "Vanguard Long-Term Corporate Bond ETF", "Long-term", 11.8),
+  bond("TLT", "iShares 20+ Year Treasury Bond ETF", "Long-term", 14.97),
+  // iShares product page, Dec 11, 2026: effective duration 6.27 yrs, weighted average maturity 10.48 yrs (over 10, so Long-term).
+  bond("EMB", "iShares J.P. Morgan USD Emerging Markets Bond ETF", "Long-term", 6.27),
 
   // Commodities
   alt("GLD", "SPDR Gold Shares", "Commodities"),
