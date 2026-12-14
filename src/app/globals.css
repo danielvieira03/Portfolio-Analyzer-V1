@@ -65,7 +65,7 @@
  *  - Amber is the accent (primary / highlights).
  *  - Green (--gain) and red (--loss) are used ONLY for gains and losses.
  *  - --status-good / --status-watch / --status-bad are for the Portfolio Health tab's score pills and gauge only (same hues as
- *    gain / amber / loss, but a separate token so "green = profit" keeps its meaning everywhere else).
+ *    gain / amber / loss but deliberately softer (lower chroma, they are used as filled blocks), and a separate token so "green = profit" keeps its meaning everywhere else).
  *  - --chart-1..9 is the restrained chart palette (no green or red).
  */
 :root {
@@ -91,9 +91,9 @@
   --ring: oklch(0.78 0.16 70 / 60%);
   --gain: oklch(0.77 0.17 152);
   --loss: oklch(0.68 0.2 25);
-  --status-good: oklch(0.77 0.17 152);
-  --status-watch: oklch(0.8 0.15 85);
-  --status-bad: oklch(0.68 0.2 25);
+  --status-good: oklch(0.68 0.11 152);
+  --status-watch: oklch(0.76 0.11 85);
+  --status-bad: oklch(0.62 0.14 27);
   --chart-1: oklch(0.78 0.15 70);
   --chart-2: oklch(0.66 0.09 245);
   --chart-3: oklch(0.56 0.03 255);

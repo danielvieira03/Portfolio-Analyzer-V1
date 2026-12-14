@@ -2,6 +2,7 @@
 
 import { ChevronDown, Info } from "lucide-react";
 import { useId } from "react";
+import { Num } from "@/components/shared/num";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,8 @@ export function MetricCard({
   title: string;
   /** The short explanation in the (i) tooltip. */
   info: string;
-  headline: React.ReactNode;
+  /** The one big number (shown in the app's standard mono number style) and a short plain-English unit beside it. */
+  headline: { value: string; unit?: string };
   state: CardState;
   /** The card's 0-100 score; null when it has none (insufficient data / not applicable). */
   score: number | null;
@@ -55,7 +57,10 @@ export function MetricCard({
               <TooltipContent className="max-w-64">{info}</TooltipContent>
             </Tooltip>
           </div>
-          <div className="text-xl font-semibold tracking-tight">{headline}</div>
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <Num className="text-2xl font-semibold leading-none lg:text-3xl">{headline.value}</Num>
+            {headline.unit && <span className="text-[13px] text-muted-foreground">{headline.unit}</span>}
+          </div>
           <p className="text-[13px] leading-snug text-muted-foreground">{summary}</p>
           <Button variant="ghost" size="xs" className="-ml-1.5 text-primary hover:text-primary" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
             {open ? "Hide details" : "Show details"}

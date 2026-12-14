@@ -35,7 +35,7 @@ interface SampleMetric {
   id: keyof typeof METRIC_WEIGHTS;
   title: string;
   info: string;
-  headline: string;
+  headline: { value: string; unit?: string };
   summary: string;
   componentsHeading?: string;
   components: SampleComponent[];
@@ -46,7 +46,7 @@ const SAMPLE: SampleMetric[] = [
     id: "diversification",
     title: "Diversification & Concentration",
     info: "How spread out your holdings are: how much sits in a few stocks or one sector.",
-    headline: "23 positions",
+    headline: { value: "23", unit: "positions" },
     summary: "Spread across many holdings, with one sector somewhat above the S&P 500.",
     components: [
       { id: "top5", label: "Top-5 individual stocks, combined weight", value: 31.5, valueText: "31.5%", anchors: DIVERSIFICATION.top5Stocks, anchorUnit: "Top-5 stocks (% of portfolio)", explanation: "The combined share of the portfolio held in the five biggest individual stocks.", weight: DIVERSIFICATION.componentWeights.top5Stocks },
@@ -59,7 +59,7 @@ const SAMPLE: SampleMetric[] = [
     id: "beta",
     title: "Equity Beta vs Market",
     info: "How strongly your equity holdings move compared with the S&P 500 (market = 1.00).",
-    headline: "Beta 1.32 vs Market 1.00",
+    headline: { value: "1.32", unit: "portfolio beta vs market 1.00" },
     summary: "Your equity holdings are about 32% more sensitive to market moves than the S&P 500.",
     componentsHeading: "Score",
     components: [{ id: "beta", label: "Distance from your target beta (1.00)", value: 0.32, valueText: "0.32", anchors: BETA.deviation, anchorUnit: "|Beta − target|", explanation: "The gap between your portfolio's beta and your target beta. A low beta is not automatically rewarded.", weight: 1 }],
@@ -68,7 +68,7 @@ const SAMPLE: SampleMetric[] = [
     id: "income",
     title: "Income Dependence",
     info: "How much of your income comes from just a few holdings.",
-    headline: "78% from the top 3",
+    headline: { value: "78%", unit: "of income from the top 3 holdings" },
     summary: "Most of your income comes from three holdings.",
     componentsHeading: "Score",
     components: [{ id: "income", label: "Top-3 holdings, share of annual income", value: 78, valueText: "78%", anchors: INCOME.top3Share, anchorUnit: "Top-3 share of income (%)", explanation: "The share of your annual income that comes from your three biggest income-producing holdings.", weight: 1 }],
@@ -77,7 +77,7 @@ const SAMPLE: SampleMetric[] = [
     id: "expense",
     title: "Expense Ratio",
     info: "What your funds and ETFs charge you each year (fund-level costs only).",
-    headline: "About $412 per year",
+    headline: { value: "$412", unit: "per year in fund fees" },
     summary: "Your funds cost about 0.18% a year, which is low.",
     componentsHeading: "Score",
     components: [{ id: "expense", label: "Fund-level expense ratio (fund holdings only)", value: 0.18, valueText: "0.18%", anchors: EXPENSE.fundSleeve, anchorUnit: "Expense ratio (% a year)", explanation: "The average yearly fee across your funds and ETFs, weighted by how much you hold in each.", weight: 1 }],
