@@ -64,9 +64,9 @@
  * Dark-only "analytics terminal" theme. Change colours here, nowhere else.
  *  - Amber is the accent (primary / highlights).
  *  - Green (--gain) and red (--loss) are used ONLY for gains and losses.
- *  - --status-good / --status-watch / --status-bad are the Portfolio Health tab's green / amber / red. They are set to the SAME colours as
- *    gain (--gain), the accent (--primary) and loss (--loss), so the tab matches the Dashboard's unrealized gain/loss exactly; they are
- *    separate tokens so they can be changed on their own later.
+ *  - --status-good / --status-watch / --status-bad are the Portfolio Health tab's green / amber / red: a deeper green and red than
+ *    gain / loss (readable but calmer, they are used as filled blocks), the app's own amber in the middle, and a separate token so
+ *    "green = profit" keeps its meaning everywhere else.
  *  - --chart-1..9 is the restrained chart palette (no green or red).
  */
 :root {
@@ -92,9 +92,9 @@
   --ring: oklch(0.78 0.16 70 / 60%);
   --gain: oklch(0.77 0.17 152);
   --loss: oklch(0.68 0.2 25);
-  --status-good: var(--gain);
-  --status-watch: var(--primary);
-  --status-bad: var(--loss);
+  --status-good: oklch(0.6 0.14 152);
+  --status-watch: oklch(0.78 0.16 70);
+  --status-bad: oklch(0.58 0.17 27);
   --chart-1: oklch(0.78 0.15 70);
   --chart-2: oklch(0.66 0.09 245);
   --chart-3: oklch(0.56 0.03 255);
