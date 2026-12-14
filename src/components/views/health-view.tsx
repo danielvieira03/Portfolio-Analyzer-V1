@@ -168,7 +168,13 @@ export function HealthView() {
 
       <div className="space-y-3">
         {SCORED.map((m) => {
-          const rows: ComponentRow[] = m.parts.map((p) => ({ id: p.id, label: p.label, valueText: p.valueText, score: p.score }));
+          const rows: ComponentRow[] = m.parts.map((p) => ({
+            id: p.id,
+            label: p.label,
+            valueText: p.valueText,
+            score: p.score,
+            workings: <HowCalculated name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />,
+          }));
           return (
             <MetricCard
               key={m.id}
@@ -183,12 +189,6 @@ export function HealthView() {
               onToggle={() => cards.toggle(m.id)}
             >
               <ComponentScores heading={m.componentsHeading} rows={rows} />
-              <div className="grid gap-5 lg:grid-cols-2">
-                {m.parts.map((p) => (
-                  <HowCalculated key={p.id} name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />
-                ))}
-              </div>
-              <p className="text-[12px] text-muted-foreground">Placeholder details: the real supporting numbers, tables and charts, and the data coverage, are added when this metric is built.</p>
             </MetricCard>
           );
         })}
