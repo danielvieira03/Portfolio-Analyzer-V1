@@ -19,8 +19,8 @@ export function ScoreTag({ state, score, compact = false, className }: { state: 
   }
   return (
     <div className={cn("shrink-0 text-right", color, className)}>
-      <div className="font-mono text-4xl font-semibold leading-none tabular-nums lg:text-5xl">{score === null ? "–" : roundScore(score)}</div>
-      <div className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.09em]">{STATE_LABEL[state]}</div>
+      <div className="font-mono text-4xl font-semibold leading-none tabular-nums">{score === null ? "–" : roundScore(score)}</div>
+      <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.09em]">{STATE_LABEL[state]}</div>
     </div>
   );
 }
