@@ -2,6 +2,8 @@
 // already shows. It only CALLS the shared functions (nothing is recalculated here) and rounds for size. When a new
 // analytic is added to the app, add it here too (and to snapshot.test.ts) so the assistant can talk about it.
 
+import { STATUS_LABEL } from "@/config/health";
+import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK, type Benchmark } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, gainLossPct, summarize, topHoldings } from "@/lib/portfolio/calc";
 import { countryExposure } from "@/lib/portfolio/country-exposure";
@@ -32,6 +34,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const exposure = lookThroughExposure(positions, etfBreakdowns, { durations });
   const countries = countryExposure(positions, etfBreakdowns);
   const income = portfolioIncome(positions, cash);
+  const health = diversification({ positions, cash, etfBreakdowns, benchmark: benchmark.weights });
 
   const ranked = topHoldings(positions, cash, positions.length);
   const listed = ranked.slice(0, MAX_HOLDINGS);
@@ -42,6 +45,8 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   if (risk.missingSector.length > 0) notes.push(`No sector data for: ${risk.missingSector.join(", ")} (left out of the risk score and sector comparison).`);
   if (risk.missingDuration.length > 0) notes.push(`No duration for: ${risk.missingDuration.join(", ")} (left out of the duration average and risk score).`);
   if (income.unavailable.length > 0) notes.push(`Income not available yet for: ${income.unavailable.map((u) => u.ticker).join(", ")} (left out of expected income).`);
+  const fundsWithoutWeights = health.sector.unclassified.filter((u) => u.reason === "fund without weights");
+  if (fundsWithoutWeights.length > 0) notes.push(`No sector weights for equity funds: ${fundsWithoutWeights.map((u) => u.ticker).join(", ")} (left out of the diversification sector check).`);
   if (positions.some((p) => p.noLivePrice)) notes.push(`No live price for: ${positions.filter((p) => p.noLivePrice).map((p) => p.ticker.toUpperCase()).join(", ")} (a manual price is used).`);
 
   return {
@@ -99,6 +104,18 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         .sort((a, b) => b.annual - a.annual)
         .slice(0, MAX_LIST)
         .map((c) => ({ ticker: c.ticker, annual: money(c.annual), yieldPct: pct(c.yield) })),
+    },
+    portfolioHealth: {
+      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Only the diversification score exists so far; the other health scores are not available yet.",
+      diversification: {
+        scoreOutOf100: health.score === null ? null : Math.round(health.score),
+        rating: health.status === null ? null : STATUS_LABEL[health.status],
+        summary: health.summary,
+        positions: health.counts,
+        components: health.components.map((c) => ({ component: c.name, scored: c.applicable, measured: c.valueText, scoreOutOf100: c.score === null ? null : Math.round(c.score), whyNotScored: c.reason ?? null })),
+        sectorDataCoveragePct: health.sector.coverage === null ? null : pct(health.sector.coverage),
+        topCountry: health.country === null ? null : { country: health.country.topName, sharePct: pct(health.country.topShare), flaggedAsConcentrated: health.country.flagged, scored: false },
+      },
     },
     bondDuration: {
       averageYears: exposure.duration.average === null ? null : years(exposure.duration.average),

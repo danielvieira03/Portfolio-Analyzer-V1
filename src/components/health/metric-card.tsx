@@ -23,6 +23,7 @@ export function MetricCard({
   state,
   score,
   summary,
+  preview = false,
   open,
   onToggle,
   children,
@@ -38,6 +39,8 @@ export function MetricCard({
   /** The card's 0-100 score; null when it has none (insufficient data / not applicable). */
   score: number | null;
   summary: string;
+  /** True while this card still shows placeholder numbers (a metric that has not been built yet). */
+  preview?: boolean;
   open: boolean;
   onToggle: () => void;
   /** Everything shown when expanded. */
@@ -53,6 +56,7 @@ export function MetricCard({
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-1.5">
             <h2 id={titleId} className="label-caps">{title}</h2>
+            {preview && <span className="rounded-sm border px-1.5 py-px text-[10px] font-medium uppercase tracking-[0.09em] text-muted-foreground">Preview</span>}
             <Tooltip>
               <TooltipTrigger aria-label={`About ${title}`} className="rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                 <Info className="size-3.5" />

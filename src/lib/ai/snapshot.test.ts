@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
 import { portfolioIncome } from "@/lib/portfolio/income";
@@ -35,6 +36,10 @@ describe("buildPortfolioSnapshot", () => {
       expect(snap.income.lowAnnual).toBeCloseTo(income.total.low, 2);
       expect(snap.income.highAnnual).toBeCloseTo(income.total.high, 2);
       expect(snap.allocationByAssetClass.map((s) => s.assetClass)).toEqual(allocationByClass(doc.holdings, doc.cash).map((s) => s.assetClass));
+      const health = diversification({ positions: doc.holdings, cash: doc.cash, etfBreakdowns: doc.etfBreakdowns, benchmark: FALLBACK_BENCHMARK.weights });
+      expect(snap.portfolioHealth.diversification.scoreOutOf100).toBe(health.score === null ? null : Math.round(health.score));
+      expect(snap.portfolioHealth.diversification.positions).toEqual(health.counts);
+      expect(snap.portfolioHealth.diversification.components.map((c) => c.component)).toEqual(health.components.map((c) => c.name));
       const sectors = compareSectors(doc.holdings, FALLBACK_BENCHMARK.weights, doc.etfBreakdowns);
       expect(snap.sectorsVsSp500.rows).toHaveLength(sectors.length);
       expect(snap.sectorsVsSp500.rows[0].sp500Pct).toBeCloseTo(sectors[0].benchmark * 100, 1);
@@ -74,6 +79,25 @@ describe("buildPortfolioSnapshot", () => {
     expect(snap.sectorsVsSp500.benchmarkAsOf).toBe("2030-01-02");
     expect(snap.sectorsVsSp500.rows.find((r) => r.sector === "Information Technology")!.sp500Pct).toBe(50);
     expect(buildPortfolioSnapshot(demoDoc("global"))!.sectorsVsSp500.benchmarkAsOf).toBe(FALLBACK_BENCHMARK.asOf);
+  });
+
+  it("includes the diversification health score, and says why a part is not scored instead of guessing", () => {
+    const noData = buildPortfolioSnapshot(docWith([{ ...stock(1), assetClass: "Fixed Income", sector: null, ticker: "ZZBOND" }]))!.portfolioHealth.diversification;
+    expect(noData.scoreOutOf100).toBeNull();
+    expect(noData.rating).toBeNull();
+    expect(noData.components.every((c) => !c.scored && c.scoreOutOf100 === null && typeof c.whyNotScored === "string")).toBe(true);
+
+    // A fund with no sector weights is listed in the data notes (it is left out of the sector check).
+    const fund = buildPortfolioSnapshot(docWith([stock(1, { sector: "Financials" }), { ...stock(2), ticker: "MYSTERY", sector: "Diversified" }]))!;
+    expect(fund.dataNotes.join(" ")).toContain("No sector weights for equity funds: MYSTERY");
+  });
+
+  it("scores diversification against the benchmark it is given", () => {
+    const doc = docWith([stock(1, { sector: "Financials", shares: 5 }), stock(2, { sector: "Health Care", shares: 5 })]);
+    const a = buildPortfolioSnapshot(doc)!.portfolioHealth.diversification.components.find((c) => c.component.startsWith("Sector"))!;
+    const heavyFinancials = { asOf: "2030-01-02", weights: { ...FALLBACK_BENCHMARK.weights, Financials: 49, "Health Care": 1, "Information Technology": 1 } };
+    const b = buildPortfolioSnapshot(doc, heavyFinancials)!.portfolioHealth.diversification.components.find((c) => c.component.startsWith("Sector"))!;
+    expect(a.measured).not.toBe(b.measured);
   });
 
   it("flags a demo portfolio", () => {

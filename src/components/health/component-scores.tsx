@@ -17,6 +17,8 @@ export interface ComponentRow {
   score: number | null;
   /** Why it has no score, shown instead of the value. */
   note?: string;
+  /** Overrides the tag: "na" for a component that does not apply, "info" for a shown-but-not-scored row. Default: from the score. */
+  state?: CardState;
   /** This component's own "How this score is calculated" section; shown only when its row is opened. */
   workings: React.ReactNode;
 }
@@ -25,7 +27,7 @@ export interface ComponentRow {
  * Each component's own score, one row per component. A row is a button: opening it reveals that component's own "How this score
  * is calculated" (and nothing else), so every score has its own workings and the rows can be opened independently.
  */
-export function ComponentScores({ heading = "Score by component", rows }: { heading?: string; rows: readonly ComponentRow[] }) {
+export function ComponentScores({ heading = "Score by component", rows, footer }: { heading?: string; rows: readonly ComponentRow[]; /** Data coverage and similar notes, under the rows. */ footer?: React.ReactNode }) {
   const uid = useId();
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -37,7 +39,7 @@ export function ComponentScores({ heading = "Score by component", rows }: { head
       </div>
       <ul className="divide-y rounded-sm border">
         {rows.map((r) => {
-          const state: CardState = r.score === null ? "insufficient" : statusFor(r.score, STATUS_THRESHOLDS);
+          const state: CardState = r.state ?? (r.score === null ? "insufficient" : statusFor(r.score, STATUS_THRESHOLDS));
           const isOpen = !!open[r.id];
           const panelId = `${uid}-${r.id}`;
           return (
@@ -51,7 +53,7 @@ export function ComponentScores({ heading = "Score by component", rows }: { head
               >
                 <span className={cn("h-6 w-0.5 shrink-0 rounded-full", BAR_CLASS[state])} aria-hidden />
                 <span className="min-w-0 flex-1 text-[13px]">{r.label}</span>
-                <span className="hidden font-mono text-[12px] tabular-nums text-muted-foreground sm:block">{r.score === null ? r.note ?? "No data" : r.valueText}</span>
+                <span className="hidden font-mono text-[12px] tabular-nums text-muted-foreground sm:block">{r.score !== null ? r.valueText : (r.note ?? r.valueText)}</span>
                 <ScoreReadout state={state} score={r.score} compact />
                 <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none", isOpen && "rotate-180")} aria-hidden />
               </button>
@@ -73,6 +75,7 @@ export function ComponentScores({ heading = "Score by component", rows }: { head
           );
         })}
       </ul>
+      {footer && <div className="mt-2 space-y-1 text-[12px] leading-snug text-muted-foreground">{footer}</div>}
     </div>
   );
 }

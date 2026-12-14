@@ -4,6 +4,7 @@ import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
+import { DiversificationCoverage, diversificationRows } from "@/components/health/diversification-card";
 import { HealthGauge } from "@/components/health/health-gauge";
 import { HealthSkeleton } from "@/components/health/health-skeleton";
 import { HowCalculated } from "@/components/health/how-calculated";
@@ -11,15 +12,18 @@ import { MetricCard } from "@/components/health/metric-card";
 import { Scoreboard, type ScoreboardRow } from "@/components/health/scoreboard";
 import { TEXT_CLASS } from "@/components/health/status";
 import { useOpenCards } from "@/components/health/use-open-cards";
+import { useBenchmark } from "@/components/providers/use-benchmark";
 import { usePortfolio } from "@/components/providers/use-portfolio";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { BETA, DIVERSIFICATION, EXPENSE, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { BETA, EXPENSE, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { diversification } from "@/lib/health/diversification";
 import { interpolate, roundScore, statusFor, weightedAverage, type Anchor } from "@/lib/health/scoring";
 
-// STEP 0 (foundation): the inputs below are PLACEHOLDERS so the look and feel can be approved. The real metrics arrive in
-// Steps 1-4 and the real overall score in Step 5. The sample inputs are not read from the visitor's portfolio, but every score
-// and status shown IS worked out with the real scoring code and the real anchors from the config.
+// Diversification & Concentration is REAL (Step 1: calculated from the visitor's portfolio by `lib/health/diversification.ts`).
+// The other three cards below are still PLACEHOLDERS (marked "Preview"): the real metrics arrive in Steps 2-4 and the real overall
+// score in Step 5. The sample inputs are not read from the portfolio, but every score and status shown IS worked out with the real
+// scoring code and the real anchors from the config.
 interface SampleComponent {
   id: string;
   /** Short name used in the "How this score is calculated: ..." heading. */
@@ -45,19 +49,6 @@ interface SampleMetric {
 }
 
 const SAMPLE: SampleMetric[] = [
-  {
-    id: "diversification",
-    title: "Diversification & Concentration",
-    info: "How spread out your holdings are: how much sits in a few stocks or one sector.",
-    headline: { value: "23", unit: "positions" },
-    summary: "Spread across many holdings, with one sector somewhat above the S&P 500.",
-    components: [
-      { id: "top5", name: "Top-5 stocks", label: "Top-5 individual stocks, combined weight", value: 31.5, valueText: "31.5%", anchors: DIVERSIFICATION.top5Stocks, anchorUnit: "Top-5 stocks (% of portfolio)", explanation: "The combined share of the portfolio held in the five biggest individual stocks.", weight: DIVERSIFICATION.componentWeights.top5Stocks },
-      { id: "largest", name: "Largest individual stock", label: "Largest single individual stock", value: 8, valueText: "8.0%", anchors: DIVERSIFICATION.largestStock, anchorUnit: "Largest stock (% of portfolio)", explanation: "The share of the portfolio held in the single biggest individual stock.", weight: DIVERSIFICATION.componentWeights.largestStock },
-      { id: "sector", name: "Sector overweight vs S&P 500", label: "Largest sector overweight vs S&P 500", value: 11, valueText: "11.0 pts", anchors: DIVERSIFICATION.sectorOverweight, anchorUnit: "Overweight (percentage points)", explanation: "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.", weight: DIVERSIFICATION.componentWeights.sectorOverweight },
-      { id: "breadth", name: "Breadth (effective number of stocks)", label: "Breadth (effective number of stocks)", value: 12, valueText: "12.0", anchors: DIVERSIFICATION.breadth, anchorUnit: "Effective number of stocks", explanation: "How many equally sized stocks your stock holdings behave like. Only counted when stocks are most of the portfolio.", weight: DIVERSIFICATION.componentWeights.breadth },
-    ],
-  },
   {
     id: "beta",
     title: "Equity Beta vs Market",
@@ -93,15 +84,29 @@ const SCORED = SAMPLE.map((m) => {
   const metricScore = weightedAverage(parts.map((p) => ({ id: p.id, score: p.score, weight: p.weight }))).score;
   return { ...m, parts, score: metricScore };
 });
-const OVERALL = weightedAverage(SCORED.map((m) => ({ id: m.id, score: m.score, weight: METRIC_WEIGHTS[m.id] }))).score ?? 0;
-const CARD_IDS = SCORED.map((m) => m.id);
+const CARD_IDS = ["diversification", ...SCORED.map((m) => m.id)];
+
+/** What one card needs, whether it is the real Diversification card or a placeholder. */
+interface CardModel {
+  id: string;
+  title: string;
+  info: string;
+  headline: { value: string; unit?: string };
+  score: number | null;
+  summary: string;
+  preview: boolean;
+  componentsHeading?: string;
+  rows: ComponentRow[];
+  footer?: React.ReactNode;
+}
 
 export function HealthView() {
   const state = usePortfolio();
+  const benchmark = useBenchmark();
   const cards = useOpenCards(CARD_IDS);
 
   if (!state) return <HealthSkeleton />;
-  const { holdings, isDemoData } = state.doc;
+  const { holdings, cash, etfBreakdowns, isDemoData } = state.doc;
   const subtitle = "How balanced, costly and income-dependent your portfolio is";
 
   if (holdings.length === 0) {
@@ -113,13 +118,45 @@ export function HealthView() {
     );
   }
 
-  const status = statusFor(OVERALL, STATUS_THRESHOLDS);
-  const boardRows: ScoreboardRow[] = SCORED.map((m) => ({
-    id: m.id,
-    label: m.title,
-    score: m.score,
-    state: m.score === null ? "insufficient" : statusFor(m.score, STATUS_THRESHOLDS),
-  }));
+  // Step 1: the real Diversification & Concentration metric.
+  const div = diversification({ positions: holdings, cash, etfBreakdowns, benchmark: benchmark.weights });
+  const models: CardModel[] = [
+    {
+      id: "diversification",
+      title: "Diversification & Concentration",
+      info: "How spread out your holdings are: how much sits in a few stocks or one sector.",
+      headline: { value: div.headlineValue, unit: div.headlineUnit },
+      score: div.score,
+      summary: div.summary,
+      preview: false,
+      rows: diversificationRows(div, benchmark.asOf),
+      footer: <DiversificationCoverage result={div} />,
+    },
+    ...SCORED.map<CardModel>((m) => ({
+      id: m.id,
+      title: m.title,
+      info: m.info,
+      headline: m.headline,
+      score: m.score,
+      summary: m.summary,
+      preview: true,
+      componentsHeading: m.componentsHeading,
+      rows: m.parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        valueText: p.valueText,
+        score: p.score,
+        workings: <HowCalculated name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />,
+      })),
+    })),
+  ];
+  const stateOf = (score: number | null) => (score === null ? ("insufficient" as const) : statusFor(score, STATUS_THRESHOLDS));
+
+  // The overall score is still a preview: it mixes the real Diversification score with the placeholder ones until Steps 2-5.
+  const weightOf = (id: string) => METRIC_WEIGHTS[id as keyof typeof METRIC_WEIGHTS] ?? 0;
+  const overall = weightedAverage(models.map((m) => ({ id: m.id, score: m.score, weight: weightOf(m.id) }))).score ?? 0;
+  const status = statusFor(overall, STATUS_THRESHOLDS);
+  const boardRows: ScoreboardRow[] = models.map((m) => ({ id: m.id, label: m.title, score: m.score, state: stateOf(m.score) }));
 
   // Clicking a scoreboard row opens that card and scrolls to it once it has finished opening (so the page is tall enough to put the
   // card at the top). No smooth scrolling or waiting for people who prefer reduced motion.
@@ -150,48 +187,40 @@ export function HealthView() {
       />
 
       <section className="panel grid gap-6 p-4 md:grid-cols-[340px_1fr] md:items-center" aria-label="Overall health score">
-        <HealthGauge score={OVERALL} />
+        <HealthGauge score={overall} />
         <div className="space-y-3">
           <div className="space-y-1">
             <h2 className="label-caps">Health Score</h2>
             <p className="text-base font-semibold leading-snug">
-              <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(OVERALL)} out of 100
+              <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(overall)} out of 100
             </p>
           </div>
           <Scoreboard rows={boardRows} onSelect={selectCard} />
           <p className="text-[12px] leading-snug text-muted-foreground">
-            Preview only. These scores are placeholders so you can judge the look and feel; the four metrics are filled in step by step,
-            and the real overall score, summary and key takeaways come last. Click a row to jump to its card.
+            Preview only. Diversification is now calculated from your portfolio; the cards marked Preview still show placeholder numbers
+            until their steps are built, so this overall score is a preview too. Click a row to jump to its card.
           </p>
         </div>
       </section>
 
       <div className="space-y-3">
-        {SCORED.map((m) => {
-          const rows: ComponentRow[] = m.parts.map((p) => ({
-            id: p.id,
-            label: p.label,
-            valueText: p.valueText,
-            score: p.score,
-            workings: <HowCalculated name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />,
-          }));
-          return (
-            <MetricCard
-              key={m.id}
-              id={m.id}
-              title={m.title}
-              info={m.info}
-              headline={m.headline}
-              state={m.score === null ? "insufficient" : statusFor(m.score, STATUS_THRESHOLDS)}
-              score={m.score}
-              summary={m.summary}
-              open={cards.isOpen(m.id)}
-              onToggle={() => cards.toggle(m.id)}
-            >
-              <ComponentScores heading={m.componentsHeading} rows={rows} />
-            </MetricCard>
-          );
-        })}
+        {models.map((m) => (
+          <MetricCard
+            key={m.id}
+            id={m.id}
+            title={m.title}
+            info={m.info}
+            headline={m.headline}
+            state={stateOf(m.score)}
+            score={m.score}
+            summary={m.summary}
+            preview={m.preview}
+            open={cards.isOpen(m.id)}
+            onToggle={() => cards.toggle(m.id)}
+          >
+            <ComponentScores heading={m.componentsHeading} rows={m.rows} footer={m.footer} />
+          </MetricCard>
+        ))}
       </div>
 
       <p className="text-[11px] text-muted-foreground">Scores are educational and are not investment advice.</p>
