@@ -48,6 +48,18 @@ export function useOpenCards(ids: readonly string[]) {
     [save],
   );
 
+  /** Opens one card (and leaves it open if it already is). */
+  const openCard = useCallback(
+    (id: string) =>
+      setOpen((prev) => {
+        if (prev[id]) return prev;
+        const next = { ...prev, [id]: true };
+        save(next);
+        return next;
+      }),
+    [save],
+  );
+
   const setAll = useCallback(
     (value: boolean) => {
       const next = Object.fromEntries(ids.map((id) => [id, value]));
@@ -58,5 +70,5 @@ export function useOpenCards(ids: readonly string[]) {
   );
 
   const allOpen = ids.length > 0 && ids.every((id) => open[id]);
-  return { isOpen: (id: string) => !!open[id], toggle, setAll, allOpen };
+  return { isOpen: (id: string) => !!open[id], toggle, openCard, setAll, allOpen };
 }

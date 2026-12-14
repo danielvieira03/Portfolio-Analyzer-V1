@@ -1,7 +1,7 @@
 import { STATUS_THRESHOLDS } from "@/config/health";
 import { statusFor } from "@/lib/health/scoring";
 import { cn } from "@/lib/utils";
-import { ScoreTag } from "./score-tag";
+import { ScoreReadout } from "./score-readout";
 import { BAR_CLASS, type CardState } from "./status";
 
 export interface ComponentRow {
@@ -28,7 +28,7 @@ export function ComponentScores({ heading = "Score by component", rows }: { head
               <span className={cn("h-6 w-0.5 shrink-0 rounded-full", BAR_CLASS[state])} aria-hidden />
               <span className="min-w-0 flex-1 text-[13px]">{r.label}</span>
               <span className="hidden font-mono text-[12px] tabular-nums text-muted-foreground sm:block">{r.score === null ? r.note ?? "No data" : r.valueText}</span>
-              <ScoreTag state={state} score={r.score} compact />
+              <ScoreReadout state={state} score={r.score} compact />
             </li>
           );
         })}

@@ -6,7 +6,7 @@ import { Num } from "@/components/shared/num";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ScoreTag } from "./score-tag";
+import { ScoreReadout } from "./score-readout";
 import type { CardState } from "./status";
 
 /**
@@ -16,6 +16,7 @@ import type { CardState } from "./status";
  * Open/closed is owned by the page, so several cards can be open at once and "Expand all" works.
  */
 export function MetricCard({
+  id,
   title,
   info,
   headline,
@@ -26,6 +27,8 @@ export function MetricCard({
   onToggle,
   children,
 }: {
+  /** Used as the page anchor (the scoreboard scrolls to it). */
+  id: string;
   title: string;
   /** The short explanation in the (i) tooltip. */
   info: string;
@@ -45,7 +48,7 @@ export function MetricCard({
   const panelId = `${uid}-details`;
 
   return (
-    <section className="panel flex flex-col" aria-labelledby={titleId}>
+    <section id={`health-${id}`} className="panel flex scroll-mt-28 flex-col" aria-labelledby={titleId}>
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-1.5">
@@ -67,7 +70,7 @@ export function MetricCard({
             <ChevronDown className={cn("transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
           </Button>
         </div>
-        <ScoreTag state={state} score={score} />
+        <ScoreReadout state={state} score={score} />
       </div>
 
       {/* Grid-rows 0fr -> 1fr gives a smooth height animation without measuring anything. */}

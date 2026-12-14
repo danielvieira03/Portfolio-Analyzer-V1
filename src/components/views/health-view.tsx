@@ -8,6 +8,7 @@ import { HealthGauge } from "@/components/health/health-gauge";
 import { HealthSkeleton } from "@/components/health/health-skeleton";
 import { HowCalculated } from "@/components/health/how-calculated";
 import { MetricCard } from "@/components/health/metric-card";
+import { Scoreboard, type ScoreboardRow } from "@/components/health/scoreboard";
 import { TEXT_CLASS } from "@/components/health/status";
 import { useOpenCards } from "@/components/health/use-open-cards";
 import { usePortfolio } from "@/components/providers/use-portfolio";
@@ -111,6 +112,24 @@ export function HealthView() {
   }
 
   const status = statusFor(OVERALL, STATUS_THRESHOLDS);
+  const boardRows: ScoreboardRow[] = SCORED.map((m) => ({
+    id: m.id,
+    label: m.title,
+    score: m.score,
+    state: m.score === null ? "insufficient" : statusFor(m.score, STATUS_THRESHOLDS),
+  }));
+
+  // Clicking a scoreboard row opens that card and scrolls to it once it has finished opening (so the page is tall enough to put the
+  // card at the top). No smooth scrolling or waiting for people who prefer reduced motion.
+  const selectCard = (id: string) => {
+    const wasOpen = cards.isOpen(id);
+    cards.openCard(id);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(
+      () => document.getElementById(`health-${id}`)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }),
+      wasOpen || calm ? 0 : 320,
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -130,14 +149,17 @@ export function HealthView() {
 
       <section className="panel grid gap-6 p-4 md:grid-cols-[340px_1fr] md:items-center" aria-label="Overall health score">
         <HealthGauge score={OVERALL} />
-        <div className="space-y-2">
-          <h2 className="label-caps">Health Score</h2>
-          <p className="text-base font-semibold leading-snug">
-            <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(OVERALL)} out of 100
-          </p>
-          <p className="text-[13px] leading-snug text-muted-foreground">
-            Preview only. This score is a placeholder so you can judge the look and feel; the four metrics below are filled in step by step,
-            and the real overall score, summary and key takeaways come last.
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <h2 className="label-caps">Health Score</h2>
+            <p className="text-base font-semibold leading-snug">
+              <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(OVERALL)} out of 100
+            </p>
+          </div>
+          <Scoreboard rows={boardRows} onSelect={selectCard} />
+          <p className="text-[12px] leading-snug text-muted-foreground">
+            Preview only. These scores are placeholders so you can judge the look and feel; the four metrics are filled in step by step,
+            and the real overall score, summary and key takeaways come last. Click a row to jump to its card.
           </p>
         </div>
       </section>
@@ -148,6 +170,7 @@ export function HealthView() {
           return (
             <MetricCard
               key={m.id}
+              id={m.id}
               title={m.title}
               info={m.info}
               headline={m.headline}
