@@ -22,6 +22,8 @@ import { interpolate, roundScore, statusFor, weightedAverage, type Anchor } from
 // and status shown IS worked out with the real scoring code and the real anchors from the config.
 interface SampleComponent {
   id: string;
+  /** Short name used in the "How this score is calculated: ..." heading. */
+  name: string;
   label: string;
   /** The measured value in the anchors' unit, and how it is shown. */
   value: number;
@@ -50,10 +52,10 @@ const SAMPLE: SampleMetric[] = [
     headline: { value: "23", unit: "positions" },
     summary: "Spread across many holdings, with one sector somewhat above the S&P 500.",
     components: [
-      { id: "top5", label: "Top-5 individual stocks, combined weight", value: 31.5, valueText: "31.5%", anchors: DIVERSIFICATION.top5Stocks, anchorUnit: "Top-5 stocks (% of portfolio)", explanation: "The combined share of the portfolio held in the five biggest individual stocks.", weight: DIVERSIFICATION.componentWeights.top5Stocks },
-      { id: "largest", label: "Largest single individual stock", value: 8, valueText: "8.0%", anchors: DIVERSIFICATION.largestStock, anchorUnit: "Largest stock (% of portfolio)", explanation: "The share of the portfolio held in the single biggest individual stock.", weight: DIVERSIFICATION.componentWeights.largestStock },
-      { id: "sector", label: "Largest sector overweight vs S&P 500", value: 11, valueText: "11.0 pts", anchors: DIVERSIFICATION.sectorOverweight, anchorUnit: "Overweight (percentage points)", explanation: "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.", weight: DIVERSIFICATION.componentWeights.sectorOverweight },
-      { id: "breadth", label: "Breadth (effective number of stocks)", value: 12, valueText: "12.0", anchors: DIVERSIFICATION.breadth, anchorUnit: "Effective number of stocks", explanation: "How many equally sized stocks your stock holdings behave like. Only counted when stocks are most of the portfolio.", weight: DIVERSIFICATION.componentWeights.breadth },
+      { id: "top5", name: "Top-5 stocks", label: "Top-5 individual stocks, combined weight", value: 31.5, valueText: "31.5%", anchors: DIVERSIFICATION.top5Stocks, anchorUnit: "Top-5 stocks (% of portfolio)", explanation: "The combined share of the portfolio held in the five biggest individual stocks.", weight: DIVERSIFICATION.componentWeights.top5Stocks },
+      { id: "largest", name: "Largest individual stock", label: "Largest single individual stock", value: 8, valueText: "8.0%", anchors: DIVERSIFICATION.largestStock, anchorUnit: "Largest stock (% of portfolio)", explanation: "The share of the portfolio held in the single biggest individual stock.", weight: DIVERSIFICATION.componentWeights.largestStock },
+      { id: "sector", name: "Sector overweight vs S&P 500", label: "Largest sector overweight vs S&P 500", value: 11, valueText: "11.0 pts", anchors: DIVERSIFICATION.sectorOverweight, anchorUnit: "Overweight (percentage points)", explanation: "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.", weight: DIVERSIFICATION.componentWeights.sectorOverweight },
+      { id: "breadth", name: "Breadth (effective number of stocks)", label: "Breadth (effective number of stocks)", value: 12, valueText: "12.0", anchors: DIVERSIFICATION.breadth, anchorUnit: "Effective number of stocks", explanation: "How many equally sized stocks your stock holdings behave like. Only counted when stocks are most of the portfolio.", weight: DIVERSIFICATION.componentWeights.breadth },
     ],
   },
   {
@@ -63,7 +65,7 @@ const SAMPLE: SampleMetric[] = [
     headline: { value: "1.32", unit: "portfolio beta vs market 1.00" },
     summary: "Your equity holdings are about 32% more sensitive to market moves than the S&P 500.",
     componentsHeading: "Score",
-    components: [{ id: "beta", label: "Distance from your target beta (1.00)", value: 0.32, valueText: "0.32", anchors: BETA.deviation, anchorUnit: "|Beta − target|", explanation: "The gap between your portfolio's beta and your target beta. A low beta is not automatically rewarded.", weight: 1 }],
+    components: [{ id: "beta", name: "Distance from target beta", label: "Distance from your target beta (1.00)", value: 0.32, valueText: "0.32", anchors: BETA.deviation, anchorUnit: "|Beta − target|", explanation: "The gap between your portfolio's beta and your target beta. A low beta is not automatically rewarded.", weight: 1 }],
   },
   {
     id: "income",
@@ -72,7 +74,7 @@ const SAMPLE: SampleMetric[] = [
     headline: { value: "78%", unit: "of income from the top 3 holdings" },
     summary: "Most of your income comes from three holdings.",
     componentsHeading: "Score",
-    components: [{ id: "income", label: "Top-3 holdings, share of annual income", value: 78, valueText: "78%", anchors: INCOME.top3Share, anchorUnit: "Top-3 share of income (%)", explanation: "The share of your annual income that comes from your three biggest income-producing holdings.", weight: 1 }],
+    components: [{ id: "income", name: "Top-3 income share", label: "Top-3 holdings, share of annual income", value: 78, valueText: "78%", anchors: INCOME.top3Share, anchorUnit: "Top-3 share of income (%)", explanation: "The share of your annual income that comes from your three biggest income-producing holdings.", weight: 1 }],
   },
   {
     id: "expense",
@@ -81,7 +83,7 @@ const SAMPLE: SampleMetric[] = [
     headline: { value: "$412", unit: "per year in fund fees" },
     summary: "Your funds cost about 0.18% a year, which is low.",
     componentsHeading: "Score",
-    components: [{ id: "expense", label: "Fund-level expense ratio (fund holdings only)", value: 0.18, valueText: "0.18%", anchors: EXPENSE.fundSleeve, anchorUnit: "Expense ratio (% a year)", explanation: "The average yearly fee across your funds and ETFs, weighted by how much you hold in each.", weight: 1 }],
+    components: [{ id: "expense", name: "Fund expense ratio", label: "Fund-level expense ratio (fund holdings only)", value: 0.18, valueText: "0.18%", anchors: EXPENSE.fundSleeve, anchorUnit: "Expense ratio (% a year)", explanation: "The average yearly fee across your funds and ETFs, weighted by how much you hold in each.", weight: 1 }],
   },
 ];
 
@@ -183,7 +185,7 @@ export function HealthView() {
               <ComponentScores heading={m.componentsHeading} rows={rows} />
               <div className="grid gap-5 lg:grid-cols-2">
                 {m.parts.map((p) => (
-                  <HowCalculated key={p.id} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />
+                  <HowCalculated key={p.id} name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />
                 ))}
               </div>
               <p className="text-[12px] text-muted-foreground">Placeholder details: the real supporting numbers, tables and charts, and the data coverage, are added when this metric is built.</p>

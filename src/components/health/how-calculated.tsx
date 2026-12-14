@@ -6,6 +6,7 @@ import { interpolate, roundScore } from "@/lib/health/scoring";
  * number can be checked by hand. When the input is missing there is no sub-score (never 0 or 100).
  */
 export function HowCalculated({
+  name,
   inputLabel,
   inputValue,
   inputText,
@@ -13,6 +14,8 @@ export function HowCalculated({
   anchorUnit,
   explanation,
 }: {
+  /** Which score this is, e.g. "Top-5 stocks": shown in the heading so every score on a card has its own workings. */
+  name: string;
   inputLabel: string;
   /** The measured value in the same unit as the anchors; null = could not be measured. */
   inputValue: number | null;
@@ -26,7 +29,9 @@ export function HowCalculated({
   const score = inputValue === null ? null : interpolate(inputValue, anchors);
   return (
     <div>
-      <h3 className="label-caps mb-1.5">How this score is calculated</h3>
+      <h3 className="label-caps mb-1.5">
+        How this score is calculated: <span className="text-foreground">{name}</span>
+      </h3>
       <p className="text-[12px] leading-snug text-muted-foreground">{explanation}</p>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <table className="w-full text-[12px]">
