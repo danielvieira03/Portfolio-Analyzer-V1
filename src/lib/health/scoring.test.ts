@@ -67,13 +67,14 @@ describe("validateAnchors", () => {
 });
 
 describe("statusFor", () => {
-  it("75 and above is good, 50 to 74.99 is watch, below 50 is bad (the config values)", () => {
-    expect(STATUS_THRESHOLDS).toEqual({ good: 75, watch: 50 });
+  it("75 and above is good, 25 to 74.99 is watch (amber), below 25 is bad (the config values)", () => {
+    expect(STATUS_THRESHOLDS).toEqual({ good: 75, watch: 25 });
     expect(statusFor(100, STATUS_THRESHOLDS)).toBe("good");
     expect(statusFor(75, STATUS_THRESHOLDS)).toBe("good");
     expect(statusFor(74.99, STATUS_THRESHOLDS)).toBe("watch");
     expect(statusFor(50, STATUS_THRESHOLDS)).toBe("watch");
-    expect(statusFor(49.99, STATUS_THRESHOLDS)).toBe("bad");
+    expect(statusFor(25, STATUS_THRESHOLDS)).toBe("watch");
+    expect(statusFor(24.99, STATUS_THRESHOLDS)).toBe("bad");
     expect(statusFor(0, STATUS_THRESHOLDS)).toBe("bad");
   });
   it("follows edited thresholds", () => {

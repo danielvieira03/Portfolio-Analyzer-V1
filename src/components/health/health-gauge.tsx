@@ -32,7 +32,7 @@ export function HealthGauge({ score }: { score: number }) {
   return (
     <div className="mx-auto w-full max-w-[340px]">
       <svg viewBox="0 0 260 160" role="img" aria-label={`Health score ${roundScore(value)} out of 100: ${STATUS_LABEL[status]}`} className="block w-full">
-        {/* The three coloured zones; the one the needle is in is brightest. */}
+        {/* The three coloured zones, all at full strength: the needle and the score show where the portfolio is. */}
         {zones(STATUS_THRESHOLDS).map((z) => (
           <path
             key={z.status}
@@ -40,7 +40,6 @@ export function HealthGauge({ score }: { score: number }) {
             fill="none"
             stroke={ZONE_VAR[z.status]}
             strokeWidth={BAND}
-            strokeOpacity={z.status === status ? 1 : 0.28}
           />
         ))}
 

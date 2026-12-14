@@ -3,99 +3,95 @@
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
 import { HealthGauge } from "@/components/health/health-gauge";
 import { HealthSkeleton } from "@/components/health/health-skeleton";
 import { HowCalculated } from "@/components/health/how-calculated";
 import { MetricCard } from "@/components/health/metric-card";
-import type { CardState } from "@/components/health/status";
 import { TEXT_CLASS } from "@/components/health/status";
 import { useOpenCards } from "@/components/health/use-open-cards";
 import { usePortfolio } from "@/components/providers/use-portfolio";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { BETA, DIVERSIFICATION, EXPENSE, INCOME, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
-import { roundScore, statusFor } from "@/lib/health/scoring";
-import type { Anchor } from "@/lib/health/scoring";
+import { BETA, DIVERSIFICATION, EXPENSE, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { interpolate, roundScore, statusFor, weightedAverage, type Anchor } from "@/lib/health/scoring";
 
-// STEP 0 (foundation): the numbers below are PLACEHOLDERS so the look and feel can be approved. The real metrics arrive in
-// Steps 1-4 and the real overall score in Step 5. Nothing here is calculated from the visitor's portfolio yet.
-const PLACEHOLDER_SCORE = 68;
-
-interface PlaceholderCard {
+// STEP 0 (foundation): the inputs below are PLACEHOLDERS so the look and feel can be approved. The real metrics arrive in
+// Steps 1-4 and the real overall score in Step 5. The sample inputs are not read from the visitor's portfolio, but every score
+// and status shown IS worked out with the real scoring code and the real anchors from the config.
+interface SampleComponent {
   id: string;
-  title: string;
-  info: string;
-  headline: string;
-  state: CardState;
-  summary: string;
-  inputLabel: string;
-  inputValue: number;
-  inputText: string;
+  label: string;
+  /** The measured value in the anchors' unit, and how it is shown. */
+  value: number;
+  valueText: string;
   anchors: readonly Anchor[];
   anchorUnit: string;
   explanation: string;
+  weight: number;
 }
 
-const CARDS: PlaceholderCard[] = [
+interface SampleMetric {
+  id: keyof typeof METRIC_WEIGHTS;
+  title: string;
+  info: string;
+  headline: string;
+  summary: string;
+  componentsHeading?: string;
+  components: SampleComponent[];
+}
+
+const SAMPLE: SampleMetric[] = [
   {
     id: "diversification",
     title: "Diversification & Concentration",
     info: "How spread out your holdings are: how much sits in a few stocks or one sector.",
     headline: "23 positions",
-    state: "good",
-    summary: "Your money is spread across many holdings with no single stock dominating.",
-    inputLabel: "Top-5 stocks, share of portfolio",
-    inputValue: 31.5,
-    inputText: "31.5%",
-    anchors: DIVERSIFICATION.top5Stocks,
-    anchorUnit: "Top-5 stocks (% of portfolio)",
-    explanation: "Placeholder example of one of the four components. The real inputs appear in Step 1.",
+    summary: "Spread across many holdings, with one sector somewhat above the S&P 500.",
+    components: [
+      { id: "top5", label: "Top-5 individual stocks, combined weight", value: 31.5, valueText: "31.5%", anchors: DIVERSIFICATION.top5Stocks, anchorUnit: "Top-5 stocks (% of portfolio)", explanation: "The combined share of the portfolio held in the five biggest individual stocks.", weight: DIVERSIFICATION.componentWeights.top5Stocks },
+      { id: "largest", label: "Largest single individual stock", value: 8, valueText: "8.0%", anchors: DIVERSIFICATION.largestStock, anchorUnit: "Largest stock (% of portfolio)", explanation: "The share of the portfolio held in the single biggest individual stock.", weight: DIVERSIFICATION.componentWeights.largestStock },
+      { id: "sector", label: "Largest sector overweight vs S&P 500", value: 11, valueText: "11.0 pts", anchors: DIVERSIFICATION.sectorOverweight, anchorUnit: "Overweight (percentage points)", explanation: "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.", weight: DIVERSIFICATION.componentWeights.sectorOverweight },
+      { id: "breadth", label: "Breadth (effective number of stocks)", value: 12, valueText: "12.0", anchors: DIVERSIFICATION.breadth, anchorUnit: "Effective number of stocks", explanation: "How many equally sized stocks your stock holdings behave like. Only counted when stocks are most of the portfolio.", weight: DIVERSIFICATION.componentWeights.breadth },
+    ],
   },
   {
     id: "beta",
     title: "Equity Beta vs Market",
     info: "How strongly your equity holdings move compared with the S&P 500 (market = 1.00).",
-    headline: "Beta 1.08 vs Market 1.00",
-    state: "watch",
-    summary: "Your equity holdings are about 8% more sensitive to market moves than the S&P 500.",
-    inputLabel: "Distance from target beta",
-    inputValue: 0.08,
-    inputText: "0.08",
-    anchors: BETA.deviation,
-    anchorUnit: "|Beta − target|",
-    explanation: "Placeholder example. The real inputs appear in Step 2.",
+    headline: "Beta 1.32 vs Market 1.00",
+    summary: "Your equity holdings are about 32% more sensitive to market moves than the S&P 500.",
+    componentsHeading: "Score",
+    components: [{ id: "beta", label: "Distance from your target beta (1.00)", value: 0.32, valueText: "0.32", anchors: BETA.deviation, anchorUnit: "|Beta − target|", explanation: "The gap between your portfolio's beta and your target beta. A low beta is not automatically rewarded.", weight: 1 }],
   },
   {
     id: "income",
     title: "Income Dependence",
     info: "How much of your income comes from just a few holdings.",
-    headline: "58% from the top 3",
-    state: "bad",
-    summary: "More than half of your income comes from three holdings.",
-    inputLabel: "Top-3 share of income",
-    inputValue: 58,
-    inputText: "58%",
-    anchors: INCOME.top3Share,
-    anchorUnit: "Top-3 share of income (%)",
-    explanation: "Placeholder example. The real inputs appear in Step 4.",
+    headline: "78% from the top 3",
+    summary: "Most of your income comes from three holdings.",
+    componentsHeading: "Score",
+    components: [{ id: "income", label: "Top-3 holdings, share of annual income", value: 78, valueText: "78%", anchors: INCOME.top3Share, anchorUnit: "Top-3 share of income (%)", explanation: "The share of your annual income that comes from your three biggest income-producing holdings.", weight: 1 }],
   },
   {
     id: "expense",
     title: "Expense Ratio",
     info: "What your funds and ETFs charge you each year (fund-level costs only).",
-    headline: "About $— per year",
-    state: "insufficient",
-    summary: "Not enough fund fee data yet to score this reliably.",
-    inputLabel: "Fund-sleeve expense ratio",
-    inputValue: 0.18,
-    inputText: "0.18%",
-    anchors: EXPENSE.fundSleeve,
-    anchorUnit: "Fund expense ratio (%)",
-    explanation: "Placeholder example of the 'insufficient data' look. The real inputs appear in Step 3.",
+    headline: "About $412 per year",
+    summary: "Your funds cost about 0.18% a year, which is low.",
+    componentsHeading: "Score",
+    components: [{ id: "expense", label: "Fund-level expense ratio (fund holdings only)", value: 0.18, valueText: "0.18%", anchors: EXPENSE.fundSleeve, anchorUnit: "Expense ratio (% a year)", explanation: "The average yearly fee across your funds and ETFs, weighted by how much you hold in each.", weight: 1 }],
   },
 ];
 
-const CARD_IDS = CARDS.map((c) => c.id);
+// Worked out once with the real scoring code.
+const SCORED = SAMPLE.map((m) => {
+  const parts = m.components.map((c) => ({ ...c, score: interpolate(c.value, c.anchors) }));
+  const metricScore = weightedAverage(parts.map((p) => ({ id: p.id, score: p.score, weight: p.weight }))).score;
+  return { ...m, parts, score: metricScore };
+});
+const OVERALL = weightedAverage(SCORED.map((m) => ({ id: m.id, score: m.score, weight: METRIC_WEIGHTS[m.id] }))).score ?? 0;
+const CARD_IDS = SCORED.map((m) => m.id);
 
 export function HealthView() {
   const state = usePortfolio();
@@ -114,7 +110,7 @@ export function HealthView() {
     );
   }
 
-  const status = statusFor(PLACEHOLDER_SCORE, STATUS_THRESHOLDS);
+  const status = statusFor(OVERALL, STATUS_THRESHOLDS);
 
   return (
     <div className="space-y-3">
@@ -133,11 +129,11 @@ export function HealthView() {
       />
 
       <section className="panel grid gap-6 p-4 md:grid-cols-[340px_1fr] md:items-center" aria-label="Overall health score">
-        <HealthGauge score={PLACEHOLDER_SCORE} />
+        <HealthGauge score={OVERALL} />
         <div className="space-y-2">
           <h2 className="label-caps">Health Score</h2>
           <p className="text-base font-semibold leading-snug">
-            <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(PLACEHOLDER_SCORE)} out of 100
+            <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(OVERALL)} out of 100
           </p>
           <p className="text-[13px] leading-snug text-muted-foreground">
             Preview only. This score is a placeholder so you can judge the look and feel; the four metrics below are filled in step by step,
@@ -146,22 +142,31 @@ export function HealthView() {
         </div>
       </section>
 
-      <div className="grid items-start gap-3 md:grid-cols-2">
-        {CARDS.map((c) => (
-          <MetricCard key={c.id} title={c.title} info={c.info} headline={c.headline} state={c.state} summary={c.summary} open={cards.isOpen(c.id)} onToggle={() => cards.toggle(c.id)}>
-            <p className="text-[13px] leading-snug text-muted-foreground">
-              Placeholder details. When this metric is built, this area holds the supporting numbers, tables and charts, plus the data coverage.
-            </p>
-            <HowCalculated
-              inputLabel={c.inputLabel}
-              inputValue={c.inputValue}
-              inputText={c.inputText}
-              anchors={c.anchors}
-              anchorUnit={c.anchorUnit}
-              explanation={c.explanation}
-            />
-          </MetricCard>
-        ))}
+      <div className="space-y-3">
+        {SCORED.map((m) => {
+          const rows: ComponentRow[] = m.parts.map((p) => ({ id: p.id, label: p.label, valueText: p.valueText, score: p.score }));
+          return (
+            <MetricCard
+              key={m.id}
+              title={m.title}
+              info={m.info}
+              headline={m.headline}
+              state={m.score === null ? "insufficient" : statusFor(m.score, STATUS_THRESHOLDS)}
+              score={m.score}
+              summary={m.summary}
+              open={cards.isOpen(m.id)}
+              onToggle={() => cards.toggle(m.id)}
+            >
+              <ComponentScores heading={m.componentsHeading} rows={rows} />
+              <div className="grid gap-5 lg:grid-cols-2">
+                {m.parts.map((p) => (
+                  <HowCalculated key={p.id} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />
+                ))}
+              </div>
+              <p className="text-[12px] text-muted-foreground">Placeholder details: the real supporting numbers, tables and charts, and the data coverage, are added when this metric is built.</p>
+            </MetricCard>
+          );
+        })}
       </div>
 
       <p className="text-[11px] text-muted-foreground">Scores are educational and are not investment advice.</p>

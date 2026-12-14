@@ -6,8 +6,11 @@
 
 import type { Anchor, Thresholds } from "@/lib/health/scoring";
 
-/** Status colours come ONLY from the score: >= good is green, >= watch is amber, below that red. */
-export const STATUS_THRESHOLDS: Thresholds = { good: 75, watch: 50 };
+/**
+ * Status colours come ONLY from the score: >= good is green, >= watch is amber, below that red. Amber is the wide middle band
+ * (25 up to 75) so red is reserved for genuinely low scores and does not dominate the dial.
+ */
+export const STATUS_THRESHOLDS: Thresholds = { good: 75, watch: 25 };
 
 /** The words for each status (also the overall Health Score label). */
 export const STATUS_LABEL = { good: "Strong", watch: "Fair", bad: "Needs attention" } as const;

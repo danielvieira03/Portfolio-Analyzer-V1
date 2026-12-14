@@ -5,29 +5,21 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { DOT_CLASS, PILL_CLASS, STATE_LABEL, type CardState } from "./status";
-
-/** The little coloured status pill (also used for the "insufficient data" and "not applicable" states). */
-export function StatusPill({ state }: { state: CardState }) {
-  return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium", PILL_CLASS[state])}>
-      <span className={cn("size-1.5 rounded-full", DOT_CLASS[state])} aria-hidden />
-      {STATE_LABEL[state]}
-    </span>
-  );
-}
+import { ScoreTag } from "./score-tag";
+import type { CardState } from "./status";
 
 /**
- * One Health metric. Collapsed it shows only the title, one headline number, the status pill and a one-sentence summary;
- * "Show details" opens the rest in place. The button is a real <button> with aria-expanded / aria-controls, and the hidden
- * details are `inert` so keyboard users can't tab into them while closed. Open/closed is owned by the page, so several cards
- * can be open at once and "Expand all" works.
+ * One Health metric, as a card as wide as the overall score card. Collapsed it shows only the title, one headline number, the
+ * score tag (number + word) and a one-sentence summary; "Show details" opens the rest in place. The button is a real <button>
+ * with aria-expanded / aria-controls, and the hidden details are `inert` so keyboard users can't tab into them while closed.
+ * Open/closed is owned by the page, so several cards can be open at once and "Expand all" works.
  */
 export function MetricCard({
   title,
   info,
   headline,
   state,
+  score,
   summary,
   open,
   onToggle,
@@ -38,6 +30,8 @@ export function MetricCard({
   info: string;
   headline: React.ReactNode;
   state: CardState;
+  /** The card's 0-100 score; null when it has none (insufficient data / not applicable). */
+  score: number | null;
   summary: string;
   open: boolean;
   onToggle: () => void;
@@ -50,8 +44,8 @@ export function MetricCard({
 
   return (
     <section className="panel flex flex-col" aria-labelledby={titleId}>
-      <div className="space-y-2 p-3">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-1.5">
             <h2 id={titleId} className="label-caps">{title}</h2>
             <Tooltip>
@@ -61,14 +55,14 @@ export function MetricCard({
               <TooltipContent className="max-w-64">{info}</TooltipContent>
             </Tooltip>
           </div>
-          <StatusPill state={state} />
+          <div className="text-xl font-semibold tracking-tight">{headline}</div>
+          <p className="text-[13px] leading-snug text-muted-foreground">{summary}</p>
+          <Button variant="ghost" size="xs" className="-ml-1.5 text-primary hover:text-primary" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+            {open ? "Hide details" : "Show details"}
+            <ChevronDown className={cn("transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+          </Button>
         </div>
-        <div className="text-xl font-semibold tracking-tight">{headline}</div>
-        <p className="text-[13px] leading-snug text-muted-foreground">{summary}</p>
-        <Button variant="ghost" size="xs" className="-ml-1.5 text-primary hover:text-primary" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-          {open ? "Hide details" : "Show details"}
-          <ChevronDown className={cn("transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
-        </Button>
+        <ScoreTag state={state} score={score} />
       </div>
 
       {/* Grid-rows 0fr -> 1fr gives a smooth height animation without measuring anything. */}
@@ -83,7 +77,7 @@ export function MetricCard({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="space-y-4 border-t px-3 py-3">{children}</div>
+          <div className="space-y-5 border-t px-4 py-4">{children}</div>
         </div>
       </div>
     </section>

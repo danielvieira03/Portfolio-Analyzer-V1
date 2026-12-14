@@ -42,8 +42,8 @@ describe("arcPath", () => {
 describe("zones", () => {
   it("are red below the 'watch' threshold, amber up to the 'good' threshold, then green (config values, not hard-coded)", () => {
     expect(zones(STATUS_THRESHOLDS)).toEqual([
-      { status: "bad", from: 0, to: 50 },
-      { status: "watch", from: 50, to: 75 },
+      { status: "bad", from: 0, to: 25 },
+      { status: "watch", from: 25, to: 75 },
       { status: "good", from: 75, to: 100 },
     ]);
     expect(zones({ good: 90, watch: 60 })[1]).toEqual({ status: "watch", from: 60, to: 90 });
