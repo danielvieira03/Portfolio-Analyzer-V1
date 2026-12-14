@@ -13,25 +13,7 @@ export const STATE_LABEL: Record<CardState, string> = {
 };
 
 // Full class names (not built from strings) so Tailwind can see them.
-/** The border around the whole tag. */
-export const TAG_BORDER: Record<CardState, string> = {
-  good: "border-status-good",
-  watch: "border-status-watch",
-  bad: "border-status-bad",
-  insufficient: "border-border",
-  na: "border-border",
-};
-
-/** The score cell: solid status colour with dark text. */
-export const TAG_SCORE: Record<CardState, string> = {
-  good: "bg-status-good text-background",
-  watch: "bg-status-watch text-background",
-  bad: "bg-status-bad text-background",
-  insufficient: "bg-muted text-muted-foreground",
-  na: "bg-muted text-muted-foreground",
-};
-
-/** The word cell: dark panel with status-coloured text. */
+/** The status colour as text (the score and its word); grey when there is no score. */
 export const TAG_WORD: Record<CardState, string> = {
   good: "text-status-good",
   watch: "text-status-watch",
