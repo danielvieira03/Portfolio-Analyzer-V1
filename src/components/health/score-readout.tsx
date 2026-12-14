@@ -21,7 +21,7 @@ export function ScoreReadout({ state, score, compact = false, className }: { sta
   return (
     <div className={cn("shrink-0", color, className)}>
       <div className="flex items-center justify-end gap-3">
-        <span className="font-mono text-4xl font-semibold leading-none tabular-nums">{score === null ? "–" : roundScore(score)}</span>
+        <span className="font-mono text-2xl font-semibold leading-none tabular-nums">{score === null ? "–" : roundScore(score)}</span>
         <SegmentedMeter score={score} state={state} />
       </div>
       <div className="mt-1.5 text-right text-[11px] font-medium uppercase tracking-[0.09em]">{STATE_LABEL[state]}</div>

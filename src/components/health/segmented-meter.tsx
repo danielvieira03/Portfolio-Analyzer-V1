@@ -18,7 +18,7 @@ export function SegmentedMeter({ score, state, size = "md", className }: { score
       className={cn("inline-flex shrink-0 items-center", size === "sm" ? "gap-[2px]" : "gap-[3px]", className)}
     >
       {Array.from({ length: BLOCKS }, (_, i) => (
-        <span key={i} className={cn("rounded-[1px]", size === "sm" ? "h-3 w-1.5" : "h-6 w-2.5", i < filled ? BAR_CLASS[state] : "bg-foreground/10")} />
+        <span key={i} className={cn("rounded-[1px]", size === "sm" ? "h-3 w-1.5" : "h-5 w-2", i < filled ? BAR_CLASS[state] : "bg-foreground/10")} />
       ))}
     </span>
   );

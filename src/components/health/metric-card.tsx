@@ -61,7 +61,7 @@ export function MetricCard({
             </Tooltip>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <Num className="text-2xl font-semibold leading-none lg:text-3xl">{headline.value}</Num>
+            <Num className="text-xl font-semibold leading-none lg:text-2xl">{headline.value}</Num>
             {headline.unit && <span className="text-[13px] text-muted-foreground">{headline.unit}</span>}
           </div>
           <p className="text-[13px] leading-snug text-muted-foreground">{summary}</p>
