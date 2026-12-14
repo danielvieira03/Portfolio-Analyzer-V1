@@ -46,7 +46,7 @@ export function MetricCard({
 
   return (
     <section className="panel flex flex-col" aria-labelledby={titleId}>
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-1.5">
             <h2 id={titleId} className="label-caps">{title}</h2>
