@@ -92,10 +92,6 @@ function TopStocksTube({ stocks }: { stocks: readonly WeightedHolding[] }) {
           otherLabel="Rest of your portfolio"
         />
       </div>
-      <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-        The tube is your whole portfolio, cash included. The filled part is your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`} ({formatPercent(together, 1)}), and each divider marks where one stock ends
-        and the next begins. Only individual stocks are counted here: funds are never treated as stock concentration.
-      </p>
     </div>
   );
 }
