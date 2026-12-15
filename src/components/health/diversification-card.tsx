@@ -241,7 +241,7 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
   if (r.country) {
     rows.push({
       id: "country",
-      label: "Country exposure (for information, not scored)",
+      label: "Country exposure",
       valueText: `${r.country.topName} ${formatPercent(r.country.topShare, 0)}`,
       score: null,
       state: "info",

@@ -342,7 +342,7 @@ export function betaRows(r: BetaResult, onTargetChange: (value: number) => void)
     rows.push(
       {
         id: "contributors",
-        label: "Biggest contributors to your beta (for information)",
+        label: "Biggest contributors to your beta",
         valueText: top ? `${top.ticker}${top.shareOfBeta === null ? "" : ` ${formatPercent(top.shareOfBeta, 0)}`}` : "–",
         score: null,
         state: "info",
