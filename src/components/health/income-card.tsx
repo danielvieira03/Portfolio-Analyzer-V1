@@ -28,19 +28,15 @@ function Flag({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-sm border p-3">
-      <div className="label-caps">{label}</div>
-      <div className="mt-1.5 font-mono text-xl font-semibold tabular-nums">{value}</div>
-      {note && <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{note}</p>}
-    </div>
-  );
-}
-
 const joinNames = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
+/** How many of the biggest payers the list shows; the first `topN` of them are the ones that are scored (highlighted). */
+const LIST_SIZE = 5;
+
+/** The biggest income payers with their share of income. The top 3 (the scored ones) are highlighted; the next ones are shown for context. */
 function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
+  const n = DEFAULT_INCOME_SETTINGS.topN;
+  const shown = r.payers.slice(0, LIST_SIZE);
   const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
   return (
     <div className="overflow-x-auto">
@@ -53,20 +49,23 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
           </tr>
         </thead>
         <tbody>
-          {r.topPayers.map((p) => (
-            <tr key={`${p.category}:${p.ticker}`} className="border-t">
-              <td className="py-1.5 pl-2">
-                <span className="font-mono font-medium">{p.ticker}</span> <span className="text-muted-foreground">{p.name}</span>
-                <AssetTag category={p.category} />
-              </td>
-              <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(p.annual)}</td>
-              <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{formatPercent(p.shareOfIncome, 1)}</td>
-            </tr>
-          ))}
+          {shown.map((p, i) => {
+            const scored = i < n;
+            return (
+              <tr key={`${p.category}:${p.ticker}`} className={`border-t ${scored ? "bg-primary/5" : "text-muted-foreground"}`}>
+                <td className={`py-1.5 pl-2 ${scored ? "border-l-2 border-l-primary" : ""}`}>
+                  <span className={`font-mono ${scored ? "font-semibold" : "font-medium"}`}>{p.ticker}</span> <span className="text-muted-foreground">{p.name}</span>
+                  <AssetTag category={p.category} />
+                </td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(p.annual)}</td>
+                <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{formatPercent(p.shareOfIncome, 1)}</td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot>
           <tr className="border-t font-medium">
-            <td className="py-1.5 pl-2">Together</td>
+            <td className="py-1.5 pl-2">Top {Math.min(n, r.topPayers.length)} together (the highlighted rows, used for the score)</td>
             <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(together)}</td>
             <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{r.totalAnnual > 0 ? formatPercent(together / r.totalAnnual, 1) : "–"}</td>
           </tr>
@@ -76,45 +75,7 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
   );
 }
 
-/** Each income payer's share of the total income as a bar (the biggest 10; the rest are added up as "Other"). */
-function IncomeBars({ r }: { r: IncomeDependenceResult }) {
-  const shown = r.payers.slice(0, 10);
-  const rest = r.payers.slice(10);
-  const restShare = rest.reduce((t, p) => t + p.shareOfIncome, 0);
-  const max = Math.max(...shown.map((p) => p.shareOfIncome), restShare, 0.0001);
-  const bar = (share: number, key: string, label: React.ReactNode, amount: number) => (
-    <li key={key} className="grid grid-cols-[minmax(0,14rem)_1fr_4.5rem_5rem] items-center gap-3 text-[12px] sm:grid-cols-[minmax(0,24rem)_1fr_4.5rem_5rem]">
-      <span className="flex min-w-0 items-center">{label}</span>
-      <span className="h-2 rounded-[2px] bg-foreground/10" aria-hidden>
-        <span className="block h-full rounded-[2px] bg-chart-1" style={{ width: `${(share / max) * 100}%` }} />
-      </span>
-      <span className="text-right font-mono tabular-nums">{formatPercent(share, 1)}</span>
-      <span className="text-right font-mono tabular-nums text-muted-foreground">{formatCurrency(amount)}</span>
-    </li>
-  );
-  return (
-    <div className="space-y-2">
-      <ul className="space-y-1.5">
-        {shown.map((p) =>
-          bar(
-            p.shareOfIncome,
-            `${p.category}:${p.ticker}`,
-            <>
-              <span className="shrink-0 font-mono font-medium">{p.ticker}</span>
-              <span className="ml-1.5 min-w-0 truncate text-muted-foreground">{p.name}</span>
-              <AssetTag category={p.category} />
-            </>,
-            p.annual,
-          ),
-        )}
-        {rest.length > 0 && bar(restShare, "other", <span className="text-muted-foreground">Other {rest.length} {rest.length === 1 ? "holding" : "holdings"}</span>, rest.reduce((t, p) => t + p.annual, 0))}
-      </ul>
-      <p className="text-[12px] leading-snug text-muted-foreground">Each bar is a holding’s share of your total annual income, with its dollars on the right. The shares add up to 100%.</p>
-    </div>
-  );
-}
-
-/** The rows of the Income Dependence card: the scored top-3 share (with the top 3 payers inside), then two rows shown for information. */
+/** The row of the Income Dependence card: the scored top-3 share, with the biggest income payers inside. */
 export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
   const ok = r.availability === "ok";
   const settings = DEFAULT_INCOME_SETTINGS;
@@ -122,7 +83,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
   const state = ok ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
   const names = joinNames(r.topPayers.map((p) => p.ticker));
 
-  const rows: ComponentRow[] = [
+  return [
     {
       id: "income",
       label: `Top-${n} holdings, share of annual income`,
@@ -148,7 +109,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
 
           {r.topPayers.length > 0 && (
             <div>
-              <SubHeading>Your top {n} income-paying {r.topPayers.length === 1 ? "holding" : "holdings"}</SubHeading>
+              <SubHeading>Your biggest income-paying {r.payers.length === 1 ? "holding" : "holdings"}</SubHeading>
               <TopPayersTable r={r} />
             </div>
           )}
@@ -172,38 +133,4 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
       ),
     },
   ];
-
-  if (r.payerCount > 0) {
-    rows.push(
-      {
-        id: "by-holding",
-        label: "Where your income comes from",
-        valueText: `${r.payerCount} income-paying ${r.payerCount === 1 ? "holding" : "holdings"}`,
-        score: null,
-        state: "info",
-        workings: <IncomeBars r={r} />,
-      },
-      {
-        id: "glance",
-        label: "Your income at a glance",
-        valueText: `${formatCurrency(r.totalAnnual)} a year`,
-        score: null,
-        state: "info",
-        workings: (
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Tile label="Expected annual income" value={formatCurrency(r.totalAnnual)} note={`About ${formatCurrency(r.monthly)} a month.`} />
-              <Tile label="Income-paying holdings" value={`${r.payerCount} of ${r.holdingCount}`} note="Holdings that pay a dividend or distribution." />
-              <Tile label="Portfolio yield" value={r.portfolioYield === null ? "–" : formatPercent(r.portfolioYield, 2)} note="Annual income divided by your whole portfolio." />
-            </div>
-            <p className="text-[12px] leading-snug text-muted-foreground">
-              The same figures as the Income tab: estimated from each holding’s dividends over the last year, before tax and with no reinvestment; cash interest is not included. They are for information only,
-              since a higher or lower income or yield is not good or bad by itself, so they do not change your score.
-            </p>
-          </div>
-        ),
-      },
-    );
-  }
-  return rows;
 }
