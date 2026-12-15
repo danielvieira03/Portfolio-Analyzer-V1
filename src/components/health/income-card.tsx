@@ -81,7 +81,7 @@ function IncomeTube({ r }: { r: IncomeDependenceResult }) {
   const crowded = fill > 0.8;
   const topLabel = (
     <span className="whitespace-nowrap">
-      <span className="font-mono font-semibold tabular-nums">{formatCurrency(together)}</span> <span className="text-muted-foreground">top {r.topPayers.length} · {formatPercent(fill, 1)}</span>
+      <span className="font-mono font-semibold tabular-nums">{formatCurrency(together)}</span>
     </span>
   );
   const totalLabel = (
