@@ -30,13 +30,8 @@ function Flag({ title, children }: { title: string; children: React.ReactNode })
 
 const joinNames = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
-/** How many of the biggest payers the list shows; the first `topN` of them are the ones that are scored (highlighted). */
-const LIST_SIZE = 5;
-
-/** The biggest income payers with their share of income. The top 3 (the scored ones) are highlighted; the next ones are shown for context. */
+/** The biggest income payers (the ones the score uses) with their share of income. */
 function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
-  const n = DEFAULT_INCOME_SETTINGS.topN;
-  const shown = r.payers.slice(0, LIST_SIZE);
   const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
   return (
     <div className="overflow-x-auto">
@@ -49,23 +44,20 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
           </tr>
         </thead>
         <tbody>
-          {shown.map((p, i) => {
-            const scored = i < n;
-            return (
-              <tr key={`${p.category}:${p.ticker}`} className={`border-t ${scored ? "bg-primary/5" : "text-muted-foreground"}`}>
-                <td className={`py-1.5 pl-2 ${scored ? "border-l-2 border-l-primary" : ""}`}>
-                  <span className={`font-mono ${scored ? "font-semibold" : "font-medium"}`}>{p.ticker}</span> <span className="text-muted-foreground">{p.name}</span>
-                  <AssetTag category={p.category} />
-                </td>
-                <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(p.annual)}</td>
-                <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{formatPercent(p.shareOfIncome, 1)}</td>
-              </tr>
-            );
-          })}
+          {r.topPayers.map((p) => (
+            <tr key={`${p.category}:${p.ticker}`} className="border-t">
+              <td className="py-1.5 pl-2">
+                <span className="font-mono font-medium">{p.ticker}</span> <span className="text-muted-foreground">{p.name}</span>
+                <AssetTag category={p.category} />
+              </td>
+              <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(p.annual)}</td>
+              <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{formatPercent(p.shareOfIncome, 1)}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr className="border-t font-medium">
-            <td className="py-1.5 pl-2">Top {Math.min(n, r.topPayers.length)} together (the highlighted rows, used for the score)</td>
+            <td className="py-1.5 pl-2">Together</td>
             <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(together)}</td>
             <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{r.totalAnnual > 0 ? formatPercent(together / r.totalAnnual, 1) : "–"}</td>
           </tr>
@@ -75,7 +67,7 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
   );
 }
 
-/** The row of the Income Dependence card: the scored top-3 share, with the biggest income payers inside. */
+/** The row of the Income Dependence card: the scored top-3 share, with the top 3 payers inside. */
 export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
   const ok = r.availability === "ok";
   const settings = DEFAULT_INCOME_SETTINGS;
@@ -109,7 +101,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
 
           {r.topPayers.length > 0 && (
             <div>
-              <SubHeading>Your biggest income-paying {r.payers.length === 1 ? "holding" : "holdings"}</SubHeading>
+              <SubHeading>Your top {n} income-paying {r.topPayers.length === 1 ? "holding" : "holdings"}</SubHeading>
               <TopPayersTable r={r} />
             </div>
           )}
