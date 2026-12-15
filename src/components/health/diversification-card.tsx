@@ -66,12 +66,23 @@ function SectorChart({ rows, asOf }: { rows: readonly SectorOverweightRow[]; asO
 /** The top individual stocks as a tube that stands for the whole portfolio (cash included), each stock filling its own share (see `ShareTube`). */
 function TopStocksTube({ stocks }: { stocks: readonly WeightedHolding[] }) {
   const together = stocks.reduce((t, h) => t + h.weight, 0);
+  const sorted = [...stocks].sort((a, b) => b.weight - a.weight || a.ticker.localeCompare(b.ticker));
   return (
     <div>
       <SubHeading>Your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`}</SubHeading>
-      <div className="mt-3">
+      <ul className="divide-y rounded-sm border text-[13px]">
+        {sorted.map((h) => (
+          <li key={h.ticker} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+            <span className="min-w-0 truncate">
+              <span className="font-mono font-medium">{h.ticker}</span> <span>{h.name}</span>
+            </span>
+            <span className="shrink-0 font-mono tabular-nums">{formatPercent(h.weight, 1)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4">
         <ShareTube
-          segments={stocks.map((h) => ({ key: h.ticker, label: h.ticker, share: h.weight, title: `${h.ticker} ${h.name}: ${formatPercent(h.weight, 1)} of your portfolio (${formatCurrency(h.value)})` }))}
+          segments={stocks.map((h) => ({ key: h.ticker, label: h.ticker, share: h.weight, tip: { symbol: h.ticker, name: h.name, valueLabel: "Weight", value: formatPercent(h.weight, 1) } }))}
           filledLabel={<span className="font-mono font-semibold tabular-nums">{formatPercent(together, 1)}</span>}
           totalLabel={
             <>
@@ -81,18 +92,6 @@ function TopStocksTube({ stocks }: { stocks: readonly WeightedHolding[] }) {
           otherLabel="Rest of your portfolio"
         />
       </div>
-      <ul className="mt-2 divide-y rounded-sm border text-[13px]">
-        {[...stocks]
-          .sort((a, b) => b.weight - a.weight || a.ticker.localeCompare(b.ticker))
-          .map((h) => (
-            <li key={h.ticker} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
-              <span className="min-w-0 truncate">
-                <span className="font-mono font-medium">{h.ticker}</span> <span>{h.name}</span>
-              </span>
-              <span className="shrink-0 font-mono tabular-nums">{formatPercent(h.weight, 1)}</span>
-            </li>
-          ))}
-      </ul>
       <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
         The tube is your whole portfolio, cash included. The filled part is your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`} ({formatPercent(together, 1)}), and each divider marks where one stock ends
         and the next begins. Only individual stocks are counted here: funds are never treated as stock concentration.

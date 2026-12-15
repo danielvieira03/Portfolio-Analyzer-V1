@@ -74,7 +74,7 @@ function IncomeTube({ r }: { r: IncomeDependenceResult }) {
   return (
     <div className="mt-3 space-y-1">
       <ShareTube
-        segments={r.topPayers.map((p) => ({ key: `${p.category}:${p.ticker}`, label: p.ticker, share: p.shareOfIncome, title: `${p.ticker}: ${formatCurrency(p.annual)} a year (${formatPercent(p.shareOfIncome, 1)} of your income)` }))}
+        segments={r.topPayers.map((p) => ({ key: `${p.category}:${p.ticker}`, label: p.ticker, share: p.shareOfIncome, tip: { symbol: p.ticker, name: p.name, valueLabel: "Annual income", value: formatCurrency(p.annual) } }))}
         filledLabel={<span className="font-mono font-semibold tabular-nums">{formatCurrency(together)}</span>}
         totalLabel={
           <>
