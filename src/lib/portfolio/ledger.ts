@@ -3,6 +3,7 @@
 // (src/lib/storage) saves the result. These rules are ported from the old server database code.
 
 import { demoById, type DemoId } from "@/config/demo-portfolios";
+import { BETA } from "@/config/health";
 import { DEMO_BREAKDOWNS } from "@/config/demo-data";
 import { FUND_LIBRARY } from "@/config/fund-library";
 import { isValidSubtype } from "@/config/subtypes";
@@ -11,7 +12,7 @@ import { fundDurations } from "@/lib/funds/duration";
 import type { FundRecord } from "@/lib/funds/library";
 import type { PricePlan } from "@/lib/market/refresh-plan";
 import { mergePositions } from "./calc";
-import type { DurationRecord, EtfBreakdown, Position } from "./types";
+import type { BetaRecord, DurationRecord, EtfBreakdown, HealthSettings, Position } from "./types";
 
 export const DOC_VERSION = 1;
 
@@ -34,6 +35,10 @@ export interface PortfolioDoc {
   durations: Record<string, DurationRecord>;
   /** When Claude was last asked for a stock's sector, by upper-case ticker (so it is asked again only after a week). Added after v1.4. */
   sectorTries: Record<string, string>;
+  /** Each equity's beta from the market data, by upper-case ticker, looked up again after `BETA.refreshDays` (see `BetaRecord`). Added for Portfolio Health: older saves have none. */
+  betas: Record<string, BetaRecord>;
+  /** The visitor's Portfolio Health settings (see `HealthSettings`). Added for Portfolio Health: older saves have none. */
+  healthSettings: HealthSettings;
 }
 
 type IdMaker = () => string;
@@ -63,7 +68,7 @@ const fromInput = (h: HoldingInput, id: string, noLivePrice = false): Position =
 
 /** A portfolio with nothing in it (a visitor who starts with their own file, or whose saved copy was damaged). */
 export function emptyDoc(): PortfolioDoc {
-  return { version: DOC_VERSION, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {} };
+  return { version: DOC_VERSION, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, healthSettings: {} };
 }
 
 /** One of the demo portfolios as a saved portfolio: marked as demo data, with the demo funds' weights already in. */
@@ -219,8 +224,37 @@ export function applyPrices(doc: PortfolioDoc, plan: PricePlan, stamp: boolean, 
           ? { ...h, noLivePrice: true }
           : h,
     ),
+    betas: mergeBetas(doc, found, now),
     pricesUpdatedAt: stamp ? now.toISOString() : doc.pricesUpdatedAt,
   };
+}
+
+/**
+ * Betas that came with a price refresh, saved on their own schedule: a ticker's beta is saved when it has none yet (a newly added
+ * holding), when the saved one is empty, or when it is `BETA.refreshDays` old or older. A beta looked up in between is ignored, so it
+ * does not change every couple of minutes. An answer of "no beta" never erases a saved number. Equities only (that is all the plan carries).
+ */
+function mergeBetas(doc: PortfolioDoc, found: Map<string, PricePlan["found"][number]>, now: Date): PortfolioDoc["betas"] {
+  let next = doc.betas;
+  const staleMs = BETA.refreshDays * 86_400_000;
+  for (const h of doc.holdings) {
+    const answer = found.get(h.id)?.beta;
+    if (h.assetClass !== "Equities" || answer === undefined) continue;
+    const t = h.ticker.toUpperCase();
+    const saved = next[t];
+    const due = !saved || saved.beta === null || now.getTime() - Date.parse(saved.checkedAt) >= staleMs || Number.isNaN(Date.parse(saved.checkedAt));
+    if (!due || (answer === null && saved?.beta != null)) continue;
+    next = { ...next, [t]: { beta: answer, checkedAt: now.toISOString() } };
+  }
+  return next;
+}
+
+/** Save the visitor's target beta (Portfolio Health). Out-of-range or non-numeric values change nothing. Not an edit: it never changes whether the portfolio counts as demo data. */
+export function setTargetBeta(doc: PortfolioDoc, value: number): PortfolioDoc {
+  const { min, max } = BETA.targetRange;
+  if (!Number.isFinite(value) || value < min || value > max) return doc;
+  const target = Math.round(value * 100) / 100;
+  return doc.healthSettings.targetBeta === target ? doc : { ...doc, healthSettings: { ...doc.healthSettings, targetBeta: target } };
 }
 
 /**

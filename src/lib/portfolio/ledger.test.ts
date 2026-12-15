@@ -3,7 +3,7 @@ import { DEMO_PORTFOLIOS, demoById } from "@/config/demo-portfolios";
 import type { HoldingInput } from "@/lib/holdings/schema";
 import {
   addHolding, addLearnedFunds, applyBreakdowns, applyPrices, clearDemo, fillSubtypes, importHoldings, libraryFunds,
-  applyClaudeBreakdowns, applyClaudeSectors, applyDurations, demoDoc, emptyDoc, removeHolding, saveHolding, setCash, type PortfolioDoc,
+  applyClaudeBreakdowns, applyClaudeSectors, applyDurations, demoDoc, emptyDoc, removeHolding, saveHolding, setCash, setTargetBeta, type PortfolioDoc,
 } from "./ledger";
 
 let n = 0;
@@ -13,7 +13,7 @@ const input = (o: Partial<HoldingInput> = {}): HoldingInput => ({
   shares: 10, costBasisPerShare: 100, currentPrice: 150, ...o,
 });
 const empty = (o: Partial<PortfolioDoc> = {}): PortfolioDoc => ({
-  version: 1, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, ...o,
+  version: 1, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, healthSettings: {}, ...o,
 });
 const withApple = () => addHolding(empty(), input(), undefined, id).doc;
 
@@ -408,5 +408,73 @@ describe("dividends on holdings", () => {
     const d = { ...empty(), holdings: [held({ dividend: 2 })] };
     expect(addHolding(d, input({ ticker: "AAA", sector: "Energy" }), "replace", id).doc.holdings[0].dividend).toBe(2);
     expect(importHoldings(d, "add", [input({ ticker: "AAA", sector: "Energy" })], undefined, "replace", id).doc.holdings[0].dividend).toBe(2);
+  });
+});
+
+describe("betas (Portfolio Health): saved on their own schedule", () => {
+  const t0 = new Date("2026-12-01T12:00:00Z");
+  const day = (n: number) => new Date(t0.getTime() + n * 86_400_000);
+  const held = (o: object = {}) => ({ id: "a", ticker: "aaa", name: "A", assetClass: "Equities" as const, sector: "Energy", subtype: null, shares: 10, costBasisPerShare: 5, currentPrice: 5, noLivePrice: false, country: null, dividend: null, ...o });
+  const plan = (beta: number | null | undefined, id = "a") => ({ found: [{ id, price: 6, ...(beta === undefined ? {} : { beta }) }], missing: [] });
+  const base = () => ({ ...empty(), holdings: [held()] });
+
+  it("a newly added holding gets its beta at the first refresh (saved with the time, under the upper-case ticker)", () => {
+    const d = applyPrices(base(), plan(1.25), true, t0);
+    expect(d.betas).toEqual({ AAA: { beta: 1.25, checkedAt: t0.toISOString() } });
+  });
+
+  it("a beta looked up again within the week is ignored (it does not change every refresh)", () => {
+    const first = applyPrices(base(), plan(1.25), true, t0);
+    const again = applyPrices(first, plan(1.4), true, day(6.9));
+    expect(again.betas.AAA).toEqual({ beta: 1.25, checkedAt: t0.toISOString() });
+  });
+
+  it("a beta a week old (or older) is replaced by the new one", () => {
+    const first = applyPrices(base(), plan(1.25), true, t0);
+    const later = applyPrices(first, plan(1.4), true, day(7));
+    expect(later.betas.AAA).toEqual({ beta: 1.4, checkedAt: day(7).toISOString() });
+  });
+
+  it("a ticker with no beta yet is asked again at the next refresh, and a later answer is saved at once", () => {
+    const none = applyPrices(base(), plan(null), true, t0);
+    expect(none.betas.AAA).toEqual({ beta: null, checkedAt: t0.toISOString() });
+    const found = applyPrices(none, plan(0.8), true, day(0.01));
+    expect(found.betas.AAA.beta).toBe(0.8);
+  });
+
+  it("'no beta' never erases a saved number, even a stale one", () => {
+    const first = applyPrices(base(), plan(1.25), true, t0);
+    const later = applyPrices(first, plan(null), true, day(30));
+    expect(later.betas.AAA.beta).toBe(1.25);
+  });
+
+  it("an answer without a beta field, a bond fund and a holding the provider had nothing for all leave betas alone", () => {
+    expect(applyPrices(base(), plan(undefined), true, t0).betas).toEqual({});
+    const bond = { ...empty(), holdings: [held({ assetClass: "Fixed Income", sector: null, ticker: "BND" })] };
+    expect(applyPrices(bond, plan(0.99), true, t0).betas).toEqual({});
+    expect(applyPrices(base(), { found: [], missing: ["a"] }, true, t0).betas).toEqual({});
+  });
+
+  it("refreshing prices still does not turn a demo into the visitor's own portfolio", () => {
+    const demo = { ...base(), isDemoData: true };
+    expect(applyPrices(demo, plan(1.1), true, t0).isDemoData).toBe(true);
+  });
+});
+
+describe("setTargetBeta", () => {
+  it("saves a valid target (rounded to two decimals) without leaving demo mode", () => {
+    const d = { ...empty(), isDemoData: true };
+    const r = setTargetBeta(d, 1.234);
+    expect(r.healthSettings.targetBeta).toBe(1.23);
+    expect(r.isDemoData).toBe(true);
+  });
+  it("accepts the ends of the range and ignores anything outside it or not a number", () => {
+    expect(setTargetBeta(empty(), 0).healthSettings.targetBeta).toBe(0);
+    expect(setTargetBeta(empty(), 3).healthSettings.targetBeta).toBe(3);
+    for (const bad of [-0.01, 3.01, Number.NaN, Number.POSITIVE_INFINITY]) expect(setTargetBeta(empty(), bad)).toEqual(empty());
+  });
+  it("returns the same portfolio when nothing changes", () => {
+    const d = setTargetBeta(empty(), 0.7);
+    expect(setTargetBeta(d, 0.7)).toBe(d);
   });
 });

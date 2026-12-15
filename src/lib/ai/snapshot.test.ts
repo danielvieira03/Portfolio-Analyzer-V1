@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { equityBeta } from "@/lib/health/beta";
 import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
@@ -90,6 +91,34 @@ describe("buildPortfolioSnapshot", () => {
     // A fund with no sector weights is listed in the data notes (it is left out of the sector check).
     const fund = buildPortfolioSnapshot(docWith([stock(1, { sector: "Financials" }), { ...stock(2), ticker: "MYSTERY", sector: "Diversified" }]))!;
     expect(fund.dataNotes.join(" ")).toContain("No sector weights for equity funds: MYSTERY");
+  });
+
+  it("includes the equity beta with its target, coverage and what is missing, using the shared calculation", () => {
+    const doc: PortfolioDoc = {
+      ...docWith([stock(1, { shares: 6, sector: "Financials" }), stock(2, { shares: 4, sector: "Health Care" }), stock(3, { shares: 1, sector: "Energy" })]),
+      betas: { S1: { beta: 1.2, checkedAt: "2026-12-08T12:00:00.000Z" }, S2: { beta: 0.8, checkedAt: "2026-12-08T12:00:00.000Z" } },
+      healthSettings: { targetBeta: 0.7 },
+    };
+    const snap = buildPortfolioSnapshot(doc)!.portfolioHealth.equityBeta;
+    const direct = equityBeta({ positions: doc.holdings, betas: doc.betas, target: 0.7, now: new Date() });
+    expect(snap.portfolioBeta).toBeCloseTo(direct.portfolioBeta!, 2);
+    expect(snap.targetBeta).toBe(0.7);
+    expect(snap.scoreOutOf100).toBe(Math.round(direct.score!));
+    expect(snap.holdingsWithoutBeta).toEqual(["S3"]); // no beta: left out, listed, never guessed
+    expect(snap.dataCoveragePct).toBeCloseTo(direct.coverage! * 100, 0);
+    expect(snap.topContributors[0].ticker).toBe("S1");
+    expect(snap.ifMarketMoves).toHaveLength(4);
+    expect(buildPortfolioSnapshot(doc)!.dataNotes.join(" ")).toContain("No beta for equity holdings: S3");
+  });
+
+  it("says beta is not scored when there is too little data (no guessed number)", () => {
+    const snap = buildPortfolioSnapshot(docWith([stock(1)]))!.portfolioHealth.equityBeta; // no betas saved at all
+    expect(snap.portfolioBeta).toBeNull();
+    expect(snap.scoreOutOf100).toBeNull();
+    expect(snap.rating).toBeNull();
+    expect(typeof snap.notScoredBecause).toBe("string");
+    expect(snap.targetBeta).toBe(1); // the default target
+    expect(snap.ifMarketMoves).toEqual([]);
   });
 
   it("scores diversification against the benchmark it is given", () => {

@@ -32,6 +32,22 @@ export interface DurationRecord {
   checkedAt: string;
 }
 
+/**
+ * An equity's (stock or equity fund) beta from the market data provider, saved in the browser per ticker with the time it was looked up.
+ * `beta` null = the provider had none (tried again at the next price refresh). Used only by the Portfolio Health tab.
+ */
+export interface BetaRecord {
+  beta: number | null;
+  /** ISO time of the lookup (a saved beta is looked up again after `BETA.refreshDays`). */
+  checkedAt: string;
+}
+
+/** Settings the visitor can change on the Portfolio Health tab (saved with the portfolio, in Backup too). Every field is optional. */
+export interface HealthSettings {
+  /** The beta the visitor wants the equity part of the portfolio to have (default 1.00, the market). */
+  targetBeta?: number;
+}
+
 /** A position as the math functions see it — plain numbers, no database types. */
 export interface Position {
   id: string;

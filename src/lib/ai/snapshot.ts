@@ -2,7 +2,8 @@
 // already shows. It only CALLS the shared functions (nothing is recalculated here) and rounds for size. When a new
 // analytic is added to the app, add it here too (and to snapshot.test.ts) so the assistant can talk about it.
 
-import { STATUS_LABEL } from "@/config/health";
+import { BETA, STATUS_LABEL } from "@/config/health";
+import { equityBeta } from "@/lib/health/beta";
 import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK, type Benchmark } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, gainLossPct, summarize, topHoldings } from "@/lib/portfolio/calc";
@@ -35,6 +36,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const countries = countryExposure(positions, etfBreakdowns);
   const income = portfolioIncome(positions, cash);
   const health = diversification({ positions, cash, etfBreakdowns, benchmark: benchmark.weights });
+  const beta = equityBeta({ positions, betas: doc.betas, target: doc.healthSettings.targetBeta ?? BETA.defaultTarget, now: new Date() });
 
   const ranked = topHoldings(positions, cash, positions.length);
   const listed = ranked.slice(0, MAX_HOLDINGS);
@@ -47,6 +49,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   if (income.unavailable.length > 0) notes.push(`Income not available yet for: ${income.unavailable.map((u) => u.ticker).join(", ")} (left out of expected income).`);
   const fundsWithoutWeights = health.sector.unclassified.filter((u) => u.reason === "fund without weights");
   if (fundsWithoutWeights.length > 0) notes.push(`No sector weights for equity funds: ${fundsWithoutWeights.map((u) => u.ticker).join(", ")} (left out of the diversification sector check).`);
+  if (beta.excluded.length > 0) notes.push(`No beta for equity holdings: ${beta.excluded.map((e) => e.ticker).join(", ")} (left out of the beta score).`);
   if (positions.some((p) => p.noLivePrice)) notes.push(`No live price for: ${positions.filter((p) => p.noLivePrice).map((p) => p.ticker.toUpperCase()).join(", ")} (a manual price is used).`);
 
   return {
@@ -106,7 +109,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         .map((c) => ({ ticker: c.ticker, annual: money(c.annual), yieldPct: pct(c.yield) })),
     },
     portfolioHealth: {
-      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Only the diversification score exists so far; the other health scores are not available yet.",
+      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. The diversification and equity beta scores exist so far; the other health scores are not available yet.",
       diversification: {
         scoreOutOf100: health.score === null ? null : Math.round(health.score),
         rating: health.status === null ? null : STATUS_LABEL[health.status],
@@ -115,6 +118,21 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         components: health.components.map((c) => ({ component: c.name, scored: c.applicable, measured: c.valueText, scoreOutOf100: c.score === null ? null : Math.round(c.score), whyNotScored: c.reason ?? null })),
         sectorDataCoveragePct: health.sector.coverage === null ? null : pct(health.sector.coverage),
         topCountry: health.country === null ? null : { country: health.country.topName, sharePct: pct(health.country.topShare), flaggedAsConcentrated: health.country.flagged, scored: false },
+      },
+      equityBeta: {
+        note: "Equity holdings only (stocks and equity funds; a fund counts as one position at its own beta). Each beta is the market data provider's own and the period it covers is not stated. Fixed income, alternatives and cash are not part of it. The score measures distance from the visitor's TARGET beta, so a low or high beta is not good or bad by itself.",
+        portfolioBeta: beta.portfolioBeta === null ? null : Math.round(beta.portfolioBeta * 100) / 100,
+        marketBeta: beta.marketBeta,
+        targetBeta: beta.targetBeta,
+        scoreOutOf100: beta.score === null ? null : Math.round(beta.score),
+        rating: beta.status === null ? null : STATUS_LABEL[beta.status],
+        summary: beta.summary,
+        dataCoveragePct: beta.coverage === null ? null : pct(beta.coverage),
+        notScoredBecause: beta.reason ?? null,
+        topContributors: beta.contributors.slice(0, MAX_LIST).map((c) => ({ ticker: c.ticker, weightPct: pct(c.weight), beta: Math.round(c.beta * 100) / 100, shareOfPortfolioBetaPct: c.shareOfBeta === null ? null : pct(c.shareOfBeta) })),
+        holdingsWithoutBeta: beta.excluded.map((e) => e.ticker),
+        ifMarketMoves: beta.scenarios.map((s) => ({ marketMovePct: s.marketMovePct, equityHoldingsChangePct: Math.round(s.equityChangePct * 10) / 10, equityHoldingsChangeValue: money(s.equityChangeValue) })),
+        scenarioNote: "Equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of the total portfolio.",
       },
     },
     bondDuration: {

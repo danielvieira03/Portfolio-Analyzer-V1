@@ -1,0 +1,235 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BETA } from "@/config/health";
+import { DEFAULT_BETA_SETTINGS, type BetaResult } from "@/lib/health/beta";
+import { formatCurrency, formatPercent, formatSignedCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { ComponentRow } from "./component-scores";
+import { HowCalculated } from "./how-calculated";
+
+const PRESETS = [
+  { label: "Conservative", value: BETA.presets.conservative },
+  { label: "Balanced", value: BETA.presets.balanced },
+  { label: "Growth", value: BETA.presets.growth },
+] as const;
+
+const signedPct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+
+function SubHeading({ children }: { children: React.ReactNode }) {
+  return <h4 className="label-caps mb-1.5">{children}</h4>;
+}
+
+/** The target beta: three presets and a box for any value. A beta of 1.00 moves with the market; lower is calmer, higher is more aggressive. */
+function TargetBetaControl({ target, onChange }: { target: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(target.toFixed(2));
+  const [error, setError] = useState(false);
+  const [shownTarget, setShownTarget] = useState(target);
+  // Follow a change made elsewhere (a preset, another tab), but never while the box is being typed in with a bad value.
+  if (shownTarget !== target) {
+    setShownTarget(target);
+    setText(target.toFixed(2));
+    setError(false);
+  }
+  const { min, max } = BETA.targetRange;
+
+  const commit = () => {
+    const value = Number(text);
+    if (text.trim() === "" || !Number.isFinite(value) || value < min || value > max) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    onChange(value);
+  };
+
+  return (
+    <div>
+      <SubHeading>Target beta</SubHeading>
+      <p className="mb-2 text-[12px] leading-snug text-muted-foreground">
+        The beta you want your equity holdings to have. 1.00 moves with the S&amp;P 500, lower is calmer and higher is more aggressive. The score measures how close you are to
+        YOUR target, so a low beta is not rewarded by itself.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {PRESETS.map((p) => (
+          <Button key={p.label} type="button" size="sm" variant={Math.abs(target - p.value) < 0.005 ? "default" : "outline"} aria-pressed={Math.abs(target - p.value) < 0.005} onClick={() => onChange(p.value)}>
+            {p.label} {p.value.toFixed(2)}
+          </Button>
+        ))}
+        <label className="ml-1 flex items-center gap-2 text-[12px] text-muted-foreground">
+          Custom
+          <Input
+            type="number"
+            inputMode="decimal"
+            step={0.05}
+            min={min}
+            max={max}
+            value={text}
+            aria-invalid={error}
+            aria-label="Custom target beta"
+            className="h-8 w-24 font-mono"
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(false);
+            }}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+            }}
+          />
+        </label>
+      </div>
+      {error && <p className="mt-1 text-[12px] text-muted-foreground">Enter a number between {min.toFixed(2)} and {max.toFixed(2)}.</p>}
+    </div>
+  );
+}
+
+function ContributorsTable({ result }: { result: BetaResult }) {
+  const max = Math.max(...result.contributors.map((c) => Math.abs(c.contribution)), 0.0001);
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-[12px]">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th className="pb-1 font-medium">Position</th>
+              <th className="pb-1 text-right font-medium">Weight</th>
+              <th className="pb-1 text-right font-medium">Beta</th>
+              <th className="pb-1 text-right font-medium">Adds to beta</th>
+              <th className="w-32 pb-1 pl-3 font-medium" aria-hidden />
+              <th className="pb-1 text-right font-medium">Share of beta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.contributors.map((c) => (
+              <tr key={c.ticker} className="border-t">
+                <td className="py-1.5">
+                  <span className="font-mono font-medium">{c.ticker}</span>{" "}
+                  <span className="text-muted-foreground">{c.name}</span>
+                  {c.kind === "fund" && <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">fund</span>}
+                </td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{formatPercent(c.weight, 1)}</td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{c.beta.toFixed(2)}</td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{c.contribution.toFixed(3)}</td>
+                <td className="py-1.5 pl-3" aria-hidden>
+                  <span className="block h-2 rounded-[2px] bg-foreground/10">
+                    <span className={cn("block h-full rounded-[2px]", c.contribution >= 0 ? "bg-chart-1" : "bg-chart-2")} style={{ width: `${(Math.abs(c.contribution) / max) * 100}%` }} />
+                  </span>
+                </td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{c.shareOfBeta === null ? "–" : formatPercent(c.shareOfBeta, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        Weight is a share of the equity holdings that have a beta; “adds to beta” is weight × beta, and these add up to your portfolio beta of {result.portfolioBeta?.toFixed(2)}.
+        Equity funds count as one position at the fund’s own beta. The top 10 are shown.
+      </p>
+    </div>
+  );
+}
+
+function ScenarioTable({ result }: { result: BetaResult }) {
+  return (
+    <div className="space-y-2">
+      <table className="w-full text-[12px]">
+        <thead>
+          <tr className="text-left text-muted-foreground">
+            <th className="pb-1 font-medium">If the market (S&amp;P 500) moves</th>
+            <th className="pb-1 text-right font-medium">Estimated change in your equity holdings</th>
+            <th className="pb-1 text-right font-medium">In dollars</th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.scenarios.map((s) => (
+            <tr key={s.marketMovePct} className="border-t">
+              <td className="py-1.5 font-mono tabular-nums">{signedPct(s.marketMovePct)}</td>
+              <td className="py-1.5 text-right font-mono tabular-nums">{signedPct(s.equityChangePct)}</td>
+              <td className="py-1.5 text-right font-mono tabular-nums">{formatSignedCurrency(s.equityChangeValue)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[12px] leading-snug text-foreground">Applies to equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of total portfolio change.</p>
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        Estimated as the value of the equity holdings that have a beta ({formatCurrency(result.coveredValue)}) × portfolio beta × the market’s move. Real results differ, because beta is only a rough guide to how a holding has moved with the market.
+      </p>
+    </div>
+  );
+}
+
+/** The rows of the Equity Beta card's "Score by component": the scored distance from the target, then two rows shown for information. */
+export function betaRows(r: BetaResult, onTargetChange: (value: number) => void): ComponentRow[] {
+  const ok = r.availability === "ok";
+  const settings = DEFAULT_BETA_SETTINGS;
+  const stateOf = r.availability === "ok" ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
+
+  const rows: ComponentRow[] = [
+    {
+      id: "beta",
+      label: `Distance from your target beta (${r.targetBeta.toFixed(2)})`,
+      valueText: r.deviation === null ? "–" : r.deviation.toFixed(2),
+      score: r.score,
+      note: r.availability === "insufficient" ? "Low data coverage" : r.availability === "not_applicable" ? "No equities" : undefined,
+      state: stateOf,
+      workings: (
+        <div className="space-y-4">
+          <TargetBetaControl target={r.targetBeta} onChange={onTargetChange} />
+          {ok && r.portfolioBeta !== null ? (
+            <p className="text-[13px] leading-snug">
+              Your equity holdings have a beta of <span className="font-mono font-medium">{r.portfolioBeta.toFixed(2)}</span> against the market’s {r.marketBeta.toFixed(2)} and your target of{" "}
+              <span className="font-mono font-medium">{r.targetBeta.toFixed(2)}</span>.
+            </p>
+          ) : (
+            r.reason && <p className="text-[12px] leading-snug text-muted-foreground">{r.reason}</p>
+          )}
+          {r.availability !== "not_applicable" && (
+            <p className="text-[12px] leading-snug text-muted-foreground">
+              Data coverage: beta covers {r.coverage === null ? "–" : formatPercent(r.coverage, 1)} of your equity value ({formatCurrency(r.coveredValue)} of {formatCurrency(r.equityValue)}).
+              {r.excluded.length > 0 && ` No beta for: ${r.excluded.map((e) => e.ticker).join(", ")}, so they are left out.`}
+              {r.stale.length > 0 && ` Older than ${settings.refreshDays} days (refreshed at the next price update): ${r.stale.join(", ")}.`}
+            </p>
+          )}
+          <p className="text-[12px] leading-snug text-muted-foreground">
+            Betas are the market data provider’s own for each stock and fund (it does not say what period they cover), saved in this browser and refreshed about weekly. Nothing is calculated from price history here.
+          </p>
+          <HowCalculated
+            name="Distance from target beta"
+            inputLabel="Distance |portfolio beta − target|"
+            inputValue={ok ? r.deviation : null}
+            inputText={ok && r.deviation !== null ? r.deviation.toFixed(2) : "Not available"}
+            anchors={settings.deviation}
+            anchorUnit="|Beta − target|"
+            explanation="The gap between your equity beta and your target beta. Being below or above the target by the same amount scores the same, so a low beta is not rewarded on its own."
+          />
+        </div>
+      ),
+    },
+  ];
+
+  if (ok) {
+    const top = r.contributors[0];
+    rows.push(
+      {
+        id: "contributors",
+        label: "Biggest contributors to your beta (for information)",
+        valueText: top ? `${top.ticker}${top.shareOfBeta === null ? "" : ` ${formatPercent(top.shareOfBeta, 0)}`}` : "–",
+        score: null,
+        state: "info",
+        workings: <ContributorsTable result={r} />,
+      },
+      {
+        id: "scenarios",
+        label: "If the market moves, equity holdings only (for information)",
+        valueText: "-20% to +20%",
+        score: null,
+        state: "info",
+        workings: <ScenarioTable result={r} />,
+      },
+    );
+  }
+  return rows;
+}
