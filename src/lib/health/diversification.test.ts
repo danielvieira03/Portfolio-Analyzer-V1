@@ -266,17 +266,3 @@ describe("summary line (rule-based)", () => {
   });
 });
 
-describe("country exposure (informational, not scored)", () => {
-  it("is never one of the scored components, and is flagged when the top country is above 75%", () => {
-    const r = run([stock("A", 800, "Financials", { country: "US" }), stock("B", 200, "Financials", { country: "DE" })]);
-    expect(r.components.map((c) => c.id)).toEqual(["top5Stocks", "largestStock", "sectorOverweight", "breadth"]);
-    expect(r.country?.topName).toBe("United States");
-    expect(r.country?.topShare).toBeCloseTo(0.8, 10);
-    expect(r.country?.flagged).toBe(true);
-  });
-  it("is not flagged when spread out, and is null when no holding has a country", () => {
-    const spread = run([stock("A", 500, "Financials", { country: "US" }), stock("B", 500, "Financials", { country: "DE" })]);
-    expect(spread.country?.flagged).toBe(false);
-    expect(run([bondFund("BND", 100)]).country).toBeNull();
-  });
-});

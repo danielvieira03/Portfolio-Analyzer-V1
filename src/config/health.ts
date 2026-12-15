@@ -50,8 +50,6 @@ export const DIVERSIFICATION = {
   breadthAppliesAboveStockShare: 0.5,
   /** The four components count equally; each applicable component's weight is relative, so the editable weights can change this. */
   componentWeights: { top5Stocks: 1, largestStock: 1, sectorOverweight: 1, breadth: 1 },
-  /** Country exposure is informational (a home-bias benchmark would be arbitrary): flag when the top country is above this share. */
-  countryFlagShare: 0.75,
 } as const;
 
 /** Equity beta vs the market (S&P 500 = 1.00), using the data provider's own beta. */

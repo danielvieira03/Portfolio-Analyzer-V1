@@ -122,7 +122,6 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         positions: health.counts,
         components: health.components.map((c) => ({ component: c.name, scored: c.applicable, measured: c.valueText, scoreOutOf100: c.score === null ? null : Math.round(c.score), whyNotScored: c.reason ?? null })),
         sectorDataCoveragePct: health.sector.coverage === null ? null : pct(health.sector.coverage),
-        topCountry: health.country === null ? null : { country: health.country.topName, sharePct: pct(health.country.topShare), flaggedAsConcentrated: health.country.flagged, scored: false },
       },
       equityBeta: {
         note: "Equity holdings only (stocks and equity funds; a fund counts as one position at its own beta). Each beta is the market data provider's own and the period it covers is not stated. Fixed income, alternatives and cash are not part of it. The score measures distance from the visitor's TARGET beta, so a low or high beta is not good or bad by itself.",

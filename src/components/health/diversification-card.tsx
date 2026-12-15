@@ -2,7 +2,6 @@
 
 import { Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
-import { DIVERSIFICATION } from "@/config/health";
 import { DEFAULT_DIVERSIFICATION_SETTINGS, type ComponentResult, type DiversificationResult, type SectorOverweightRow, type WeightedHolding } from "@/lib/health/diversification";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -86,35 +85,6 @@ function SectorChart({ rows, asOf }: { rows: readonly SectorOverweightRow[]; asO
           </BarChart>
         </ResponsiveContainer>
       </div>
-    </div>
-  );
-}
-
-function CountryList({ country }: { country: NonNullable<DiversificationResult["country"]> }) {
-  const max = Math.max(...country.rows.map((r) => r.weight), 0.0001);
-  return (
-    <div className="space-y-3">
-      <ul className="space-y-1.5">
-        {country.rows.map((r) => (
-          <li key={r.code} className="grid grid-cols-[minmax(0,10rem)_1fr_4.5rem] items-center gap-3 text-[12px]">
-            <span className="truncate">{r.name}</span>
-            <span className="h-2 rounded-[2px] bg-foreground/10" aria-hidden>
-              <span className="block h-full rounded-[2px] bg-chart-1" style={{ width: `${(r.weight / max) * 100}%` }} />
-            </span>
-            <span className="text-right font-mono tabular-nums">{formatPercent(r.weight, 1)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-[12px] leading-snug text-muted-foreground">
-        Shares of the holdings that have a country (stocks by headquarters, equity and bond funds split by their country weights; alternatives and cash are not included).
-        {country.unclassifiedWeight > 0 && ` ${formatPercent(country.unclassifiedWeight, 1)} of those holdings has no country data yet.`}
-      </p>
-      {country.flagged && (
-        <p className="text-[12px] leading-snug text-foreground">
-          Heads-up: {formatPercent(country.topShare, 1)} of the holdings that have a country are in {country.topName}, above the {formatPercent(DIVERSIFICATION.countryFlagShare, 0)} flag level.
-          This is shown for information only and does not change your score.
-        </p>
-      )}
     </div>
   );
 }
@@ -237,17 +207,6 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
     },
   ];
 
-  // Country exposure is informational: shown, flagged when one country dominates, never scored.
-  if (r.country) {
-    rows.push({
-      id: "country",
-      label: "Country exposure",
-      valueText: `${r.country.topName} ${formatPercent(r.country.topShare, 0)}`,
-      score: null,
-      state: "info",
-      workings: <CountryList country={r.country} />,
-    });
-  }
   return rows;
 }
 
