@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Bar, BarChart, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BETA } from "@/config/health";
@@ -17,6 +19,10 @@ const PRESETS = [
 ] as const;
 
 const signedPct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+
+// Same colours as the over/underweight chart: orange when the market goes up, blue when it goes down.
+const UP = "var(--chart-1)";
+const DOWN = "var(--chart-2)";
 
 function SubHeading({ children }: { children: React.ReactNode }) {
   return <h4 className="label-caps mb-1.5">{children}</h4>;
@@ -132,9 +138,62 @@ function ContributorsTable({ result }: { result: BetaResult }) {
   );
 }
 
+/** Vertical bars: the estimated change in the value of the equity holdings for each market move, in dollars, written on the bar. */
+function ScenarioChart({ result }: { result: BetaResult }) {
+  const data = result.scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
+  return (
+    <div>
+      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-[2px]" style={{ background: UP }} /> Market goes up
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-[2px]" style={{ background: DOWN }} /> Market goes down
+        </span>
+        <span className="ml-auto">Estimated change in the value of your equity holdings</span>
+      </div>
+      <div className="h-56">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
+          <BarChart data={data} margin={{ top: 24, right: 12, bottom: 8, left: 12 }} barCategoryGap="22%">
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickMargin={12} />
+            <YAxis hide domain={[(min: number) => Math.min(min * 1.35, -1), (max: number) => Math.max(max * 1.35, 1)]} />
+            <ReferenceLine y={0} stroke="var(--muted-foreground)" />
+            <Tooltip
+              cursor={{ fill: "oklch(1 0 0 / 5%)" }}
+              content={({ active, payload }) => {
+                const r = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
+                if (!r) return null;
+                return (
+                  <ChartTooltipBox title={`Market ${r.marketMovePct > 0 ? "up" : "down"} ${Math.abs(r.marketMovePct)}%`}>
+                    <ChartTooltipRow label="Equity holdings" value={signedPct(r.equityChangePct)} />
+                    <ChartTooltipRow label="In dollars" value={formatSignedCurrency(r.equityChangeValue)} />
+                  </ChartTooltipBox>
+                );
+              }}
+            />
+            <Bar dataKey="equityChangeValue" radius={2} barSize={56} isAnimationActive={false}>
+              {data.map((r) => (
+                <Cell key={r.marketMovePct} fill={r.marketMovePct >= 0 ? UP : DOWN} />
+              ))}
+              <LabelList
+                dataKey="equityChangeValue"
+                position="top"
+                offset={6}
+                formatter={(v: unknown) => formatSignedCurrency(Number(v))}
+                style={{ fill: "var(--foreground)", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 function ScenarioTable({ result }: { result: BetaResult }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      <ScenarioChart result={result} />
       <table className="w-full text-[12px]">
         <thead>
           <tr className="text-left text-muted-foreground">
