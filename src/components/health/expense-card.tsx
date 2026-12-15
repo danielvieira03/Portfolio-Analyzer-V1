@@ -206,8 +206,8 @@ export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: 
         <div className="space-y-4">
           {ok && r.annualFee !== null && r.portfolioPct !== null && r.fundSleevePct !== null ? (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Tile label="Annual fee" value={formatCurrency(r.annualFee)} note="What your funds charge you in a year, in dollars: each fund’s value × its expense ratio, added up." />
-              <Tile label="% of your portfolio" value={pct2(r.portfolioPct)} note="The annual fee divided by your whole portfolio, including stocks and cash." />
+              <Tile label="Annual fee" value={formatCurrency(r.annualFee)} note="What your funds charge you in a year, in dollars." />
+              <Tile label="% of your portfolio" value={pct2(r.portfolioPct)} note="The annual fee divided by your whole portfolio." />
               <Tile label="% of your funds" value={pct2(r.fundSleevePct)} note="The annual fee divided by your fund holdings only. This is the figure the score uses." />
             </div>
           ) : (
