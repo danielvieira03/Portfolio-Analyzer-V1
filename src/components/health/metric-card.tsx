@@ -23,7 +23,7 @@ export function MetricCard({
   state,
   score,
   summary,
-  preview = false,
+  flag,
   open,
   onToggle,
   children,
@@ -39,8 +39,8 @@ export function MetricCard({
   /** The card's 0-100 score; null when it has none (insufficient data / not applicable). */
   score: number | null;
   summary: string;
-  /** True while this card still shows placeholder numbers (a metric that has not been built yet). */
-  preview?: boolean;
+  /** A short flag shown on the right of the header strip (e.g. "Potential income dependence"); leave out for none. */
+  flag?: string | null;
   open: boolean;
   onToggle: () => void;
   /** Everything shown when expanded. */
@@ -63,7 +63,7 @@ export function MetricCard({
             <TooltipContent className="max-w-64">{info}</TooltipContent>
           </Tooltip>
         </div>
-        {preview && <span className="label-caps">Preview · placeholder numbers</span>}
+        {flag && <span className="label-caps text-primary">{flag}</span>}
       </header>
 
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">

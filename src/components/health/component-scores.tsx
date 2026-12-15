@@ -1,9 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Calculator, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { STATUS_THRESHOLDS } from "@/config/health";
 import { statusFor } from "@/lib/health/scoring";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { ScoreReadout } from "./score-readout";
 import { BAR_CLASS, type CardState } from "./status";
@@ -19,15 +21,17 @@ export interface ComponentRow {
   note?: string;
   /** Overrides the tag: "na" for a component that does not apply, "info" for a shown-but-not-scored row. Default: from the score. */
   state?: CardState;
-  /** This component's own "How this score is calculated" section; shown only when its row is opened. */
+  /** This component's own details, shown when its row is opened. */
   workings: React.ReactNode;
+  /** This component's "How this score is calculated" block: not shown in the row, but in the card's "How the score is calculated" window. */
+  calculation?: React.ReactNode;
 }
 
 /**
  * Each component's own score, one row per component. A row is a button: opening it reveals that component's own "How this score
  * is calculated" (and nothing else), so every score has its own workings and the rows can be opened independently.
  */
-export function ComponentScores({ heading = "Score by component", rows, footer }: { heading?: string; rows: readonly ComponentRow[]; /** Data coverage and similar notes, under the rows. */ footer?: React.ReactNode }) {
+export function ComponentScores({ heading = "Score by component", cardName, rows, footer }: { heading?: string; /** The card's name, shown in the calculation window. */ cardName?: string; rows: readonly ComponentRow[]; /** Data coverage and similar notes, under the rows. */ footer?: React.ReactNode }) {
   const uid = useId();
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -35,6 +39,7 @@ export function ComponentScores({ heading = "Score by component", rows, footer }
   // only shown for information. The second group gets its own small heading, so no row needs a "(for information)" tag of its own.
   const scored = rows.filter((r) => r.state !== "info");
   const info = rows.filter((r) => r.state === "info");
+  const calculations = rows.filter((r) => r.calculation);
 
   const renderRow = (r: ComponentRow) => {
     const state: CardState = r.state ?? (r.score === null ? "insufficient" : statusFor(r.score, STATUS_THRESHOLDS));
@@ -58,7 +63,7 @@ export function ComponentScores({ heading = "Score by component", rows, footer }
         <div
           id={panelId}
           role="region"
-          aria-label={state === "info" ? `Details: ${r.label}` : `How the score is calculated: ${r.label}`}
+          aria-label={`Details: ${r.label}`}
           inert={!isOpen}
           className={cn(
             "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
@@ -78,7 +83,7 @@ export function ComponentScores({ heading = "Score by component", rows, footer }
       <div>
         <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4">
           <h3 className="label-caps">{heading}</h3>
-          <span className="text-[11px] text-muted-foreground">Select a score to see how it is calculated</span>
+          <span className="text-[11px] text-muted-foreground">Select a row for details</span>
         </div>
         <ul className="divide-y rounded-sm border">{scored.map(renderRow)}</ul>
       </div>
@@ -92,6 +97,25 @@ export function ComponentScores({ heading = "Score by component", rows, footer }
         </div>
       )}
       {footer && <div className="space-y-1 text-[12px] leading-snug text-muted-foreground">{footer}</div>}
+      {calculations.length > 0 && (
+        <Dialog>
+          <DialogTrigger render={<Button variant="outline" size="sm" />}>
+            <Calculator />
+            How the score is calculated
+          </DialogTrigger>
+          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>How the score is calculated</DialogTitle>
+              {cardName && <DialogDescription>{cardName}</DialogDescription>}
+            </DialogHeader>
+            <div className="space-y-5">
+              {calculations.map((r) => (
+                <div key={r.id}>{r.calculation}</div>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

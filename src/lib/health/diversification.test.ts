@@ -57,13 +57,14 @@ describe("holdingKind and counts", () => {
     expect(holdingKind(alt("GLD", 1))).toBe("alternative");
   });
 
-  it("counts positions and builds the 'stocks / funds / other' text", () => {
+  it("counts positions and builds the headline text", () => {
     const r = run([stock("A", 100), stock("B", 100), equityFund("VOO", 100), bondFund("BND", 100), alt("GLD", 100)]);
     expect(countKinds([stock("A", 1), equityFund("V", 1), bondFund("B", 1), alt("G", 1)])).toEqual({ total: 4, stocks: 1, funds: 2, other: 1 });
     expect(r.counts).toEqual({ total: 5, stocks: 2, funds: 2, other: 1 });
     expect(r.headlineValue).toBe("5");
-    expect(r.headlineUnit).toBe("positions · 2 stocks · 2 funds · 1 other");
-    expect(run([stock("A", 100)]).headlineUnit).toBe("position · 1 stock");
+    expect(r.headlineUnit).toBe("positions · 20.0% on your biggest stock"); // 100 of 500
+    expect(run([stock("A", 100)]).headlineUnit).toBe("position · 100.0% on your biggest stock");
+    expect(run([bondFund("BND", 100), alt("GLD", 100)]).headlineUnit).toBe("positions"); // no individual stock held
   });
 });
 
@@ -266,17 +267,3 @@ describe("summary line (rule-based)", () => {
   });
 });
 
-describe("country exposure (informational, not scored)", () => {
-  it("is never one of the scored components, and is flagged when the top country is above 75%", () => {
-    const r = run([stock("A", 800, "Financials", { country: "US" }), stock("B", 200, "Financials", { country: "DE" })]);
-    expect(r.components.map((c) => c.id)).toEqual(["top5Stocks", "largestStock", "sectorOverweight", "breadth"]);
-    expect(r.country?.topName).toBe("United States");
-    expect(r.country?.topShare).toBeCloseTo(0.8, 10);
-    expect(r.country?.flagged).toBe(true);
-  });
-  it("is not flagged when spread out, and is null when no holding has a country", () => {
-    const spread = run([stock("A", 500, "Financials", { country: "US" }), stock("B", 500, "Financials", { country: "DE" })]);
-    expect(spread.country?.flagged).toBe(false);
-    expect(run([bondFund("BND", 100)]).country).toBeNull();
-  });
-});

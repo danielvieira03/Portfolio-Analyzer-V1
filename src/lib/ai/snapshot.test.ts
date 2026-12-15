@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { equityBeta } from "@/lib/health/beta";
 import { expenseRatio } from "@/lib/health/expense";
+import { incomeDependence } from "@/lib/health/income-concentration";
 import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
@@ -129,6 +130,36 @@ describe("buildPortfolioSnapshot", () => {
     expect(snap.costliestFunds.find((f) => f.ticker === "F2")?.typedInByVisitor).toBe(true); // the visitor's 0.4% replaced the provider's 0.5%
     expect(snap.costliestFunds.find((f) => f.ticker === "F2")?.expenseRatioPct).toBe(0.4);
     expect(buildPortfolioSnapshot(doc)!.dataNotes.join(" ")).toContain("No expense ratio for funds: F3");
+  });
+
+  it("includes income dependence (top-3 share, flag, top payers) using the shared calculation", () => {
+    // five payers: 400, 300, 200, 60, 40 dollars a year -> the top 3 give 90% of the income
+    const holdings = [400, 300, 200, 60, 40].map((a, i) => stock(i + 1, { shares: 100, dividend: a / 100 }));
+    const doc = docWith(holdings);
+    const snap = buildPortfolioSnapshot(doc)!.portfolioHealth.incomeDependence;
+    const direct = incomeDependence({ positions: doc.holdings, cash: doc.cash });
+    expect(snap.top3ShareOfIncomePct).toBeCloseTo(direct.topSharePct!, 1);
+    expect(snap.top3ShareOfIncomePct).toBeCloseTo(90, 1);
+    expect(snap.scoreOutOf100).toBe(Math.round(direct.score!));
+    expect(snap.flag).toBe("Potential income dependence");
+    expect(snap.incomePayingHoldings).toBe(5);
+    expect(snap.top3Payers.map((p) => p.ticker)).toEqual(["S1", "S2", "S3"]);
+    expect(snap.top3Payers[0].shareOfIncomePct).toBe(40);
+  });
+
+  it("says income dependence is not scored with 3 or fewer payers, no payers, or no dividend data (never guessed)", () => {
+    const few = buildPortfolioSnapshot(docWith([stock(1, { dividend: 1 }), stock(2, { dividend: 2 })]))!.portfolioHealth.incomeDependence;
+    expect(few.scoreOutOf100).toBeNull();
+    expect(few.top3ShareOfIncomePct).toBeNull(); // 100% by construction, so not reported as a result
+    expect(few.flag).toBe("Income from only 2 holdings");
+    expect(few.incomePayingHoldings).toBe(2);
+    const none = buildPortfolioSnapshot(docWith([stock(3, { dividend: 0 })]))!.portfolioHealth.incomeDependence;
+    expect(none.scoreOutOf100).toBeNull();
+    expect(none.incomePayingHoldings).toBe(0);
+    const unknown = buildPortfolioSnapshot(docWith([stock(4, { dividend: null })]))!.portfolioHealth.incomeDependence;
+    expect(unknown.scoreOutOf100).toBeNull();
+    expect(unknown.holdingsWithoutDividendData).toEqual(["S4"]);
+    expect(typeof unknown.notScoredBecause).toBe("string");
   });
 
   it("says the expense ratio is not scored when there are no funds or too little data", () => {

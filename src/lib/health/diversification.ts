@@ -10,7 +10,6 @@
 
 import { COVERAGE_MIN, DIVERSIFICATION, STATUS_THRESHOLDS } from "@/config/health";
 import { compareSectors, marketValue, summarize, weight } from "@/lib/portfolio/calc";
-import { countryExposure } from "@/lib/portfolio/country-exposure";
 import { lookThroughExposure } from "@/lib/portfolio/exposure";
 import { DIVERSIFIED, type Sector } from "@/lib/portfolio/sectors";
 import type { EtfBreakdown, Position } from "@/lib/portfolio/types";
@@ -30,8 +29,6 @@ export interface DiversificationSettings {
   componentWeights: Record<ComponentId, number>;
   /** Sector overweight (C) needs at least this share (a fraction) of EQUITY value to have a sector. */
   sectorCoverageMin: number;
-  /** Flag when the top country is above this share (a fraction). Informational only: country is not scored. */
-  countryFlagShare: number;
 }
 
 export const DEFAULT_DIVERSIFICATION_SETTINGS: DiversificationSettings = {
@@ -42,7 +39,6 @@ export const DEFAULT_DIVERSIFICATION_SETTINGS: DiversificationSettings = {
   breadthAppliesAboveStockShare: DIVERSIFICATION.breadthAppliesAboveStockShare,
   componentWeights: DIVERSIFICATION.componentWeights,
   sectorCoverageMin: COVERAGE_MIN.sector,
-  countryFlagShare: DIVERSIFICATION.countryFlagShare,
 };
 
 export type HoldingKind = "stock" | "fund" | "alternative";
@@ -132,8 +128,6 @@ export interface DiversificationResult {
     largest: { sector: Sector; pts: number } | null;
   };
   breadth: { effectiveStocks: number | null; stockCount: number; stockShare: number };
-  /** Country exposure: informational and NOT scored. */
-  country: { rows: { code: string; name: string; weight: number }[]; topShare: number; topName: string; flagged: boolean; unclassifiedWeight: number } | null;
   /** Data coverage lines for the card. */
   coverageNotes: string[];
   insufficientReason?: string;
@@ -156,13 +150,10 @@ export function countKinds(positions: Pick<Position, "assetClass" | "sector">[])
   return counts;
 }
 
-function unitText(counts: ReturnType<typeof countKinds>): string {
-  const parts = [
-    counts.stocks > 0 ? `${counts.stocks} ${counts.stocks === 1 ? "stock" : "stocks"}` : null,
-    counts.funds > 0 ? `${counts.funds} ${counts.funds === 1 ? "fund" : "funds"}` : null,
-    counts.other > 0 ? `${counts.other} other` : null,
-  ].filter(Boolean);
-  return [counts.total === 1 ? "position" : "positions", ...parts].join(" · ");
+/** "positions · 1.6% on your biggest stock" (just "positions" when no individual stock is held). */
+function unitText(total: number, largestStockPct: number | null): string {
+  const word = total === 1 ? "position" : "positions";
+  return largestStockPct === null ? word : `${word} · ${pct1(largestStockPct)} on your biggest stock`;
 }
 
 export function diversification(input: DiversificationInput, settings: DiversificationSettings = DEFAULT_DIVERSIFICATION_SETTINGS): DiversificationResult {
@@ -260,19 +251,6 @@ export function diversification(input: DiversificationInput, settings: Diversifi
   const availability: MetricAvailability = agg.score === null ? "insufficient" : "ok";
   const score = agg.score;
 
-  // --- Country: informational only (a home-bias benchmark would be arbitrary), flagged when one country dominates ---
-  const ce = countryExposure(positions, etfBreakdowns);
-  const country =
-    ce.rows.length === 0
-      ? null
-      : {
-          rows: ce.rows.slice(0, 8).map((r) => ({ code: r.code, name: r.name, weight: r.weight })),
-          topShare: ce.rows[0].weight,
-          topName: ce.rows[0].name,
-          flagged: ce.rows[0].weight > settings.countryFlagShare,
-          unclassifiedWeight: ce.unclassified.weight,
-        };
-
   const coverageNotes: string[] = [];
   if (coverage !== null) coverageNotes.push(`Sector data covers ${pct1(coverage * 100)} of your equity value.`);
   if (unclassified.length > 0) coverageNotes.push(`No sector data for: ${unclassified.map((u) => u.ticker).join(", ")}.`);
@@ -283,7 +261,7 @@ export function diversification(input: DiversificationInput, settings: Diversifi
     score,
     status: score === null ? null : statusFor(score, STATUS_THRESHOLDS),
     headlineValue: String(counts.total),
-    headlineUnit: unitText(counts),
+    headlineUnit: unitText(counts.total, largest ? largestPct : null),
     summary: "",
     counts,
     components,
@@ -294,7 +272,6 @@ export function diversification(input: DiversificationInput, settings: Diversifi
     largestStock: largest,
     sector: { rows: sectorRows, coverage, equityValue: exposure.total, unclassified, largest: topOver ? { sector: topOver.sector, pts: overweightPts } : null },
     breadth: { effectiveStocks: effective, stockCount: stocks.length, stockShare },
-    country,
     coverageNotes,
     insufficientReason: availability === "insufficient" ? "Not enough data to score diversification yet: no stocks or equities with sector data." : undefined,
   };

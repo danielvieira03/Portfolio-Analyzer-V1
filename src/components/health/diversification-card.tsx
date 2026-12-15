@@ -2,7 +2,6 @@
 
 import { Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
-import { DIVERSIFICATION } from "@/config/health";
 import { DEFAULT_DIVERSIFICATION_SETTINGS, type ComponentResult, type DiversificationResult, type SectorOverweightRow, type WeightedHolding } from "@/lib/health/diversification";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -90,35 +89,6 @@ function SectorChart({ rows, asOf }: { rows: readonly SectorOverweightRow[]; asO
   );
 }
 
-function CountryList({ country }: { country: NonNullable<DiversificationResult["country"]> }) {
-  const max = Math.max(...country.rows.map((r) => r.weight), 0.0001);
-  return (
-    <div className="space-y-3">
-      <ul className="space-y-1.5">
-        {country.rows.map((r) => (
-          <li key={r.code} className="grid grid-cols-[minmax(0,10rem)_1fr_4.5rem] items-center gap-3 text-[12px]">
-            <span className="truncate">{r.name}</span>
-            <span className="h-2 rounded-[2px] bg-foreground/10" aria-hidden>
-              <span className="block h-full rounded-[2px] bg-chart-1" style={{ width: `${(r.weight / max) * 100}%` }} />
-            </span>
-            <span className="text-right font-mono tabular-nums">{formatPercent(r.weight, 1)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-[12px] leading-snug text-muted-foreground">
-        Shares of the holdings that have a country (stocks by headquarters, equity and bond funds split by their country weights; alternatives and cash are not included).
-        {country.unclassifiedWeight > 0 && ` ${formatPercent(country.unclassifiedWeight, 1)} of those holdings has no country data yet.`}
-      </p>
-      {country.flagged && (
-        <p className="text-[12px] leading-snug text-foreground">
-          Heads-up: {formatPercent(country.topShare, 1)} of the holdings that have a country are in {country.topName}, above the {formatPercent(DIVERSIFICATION.countryFlagShare, 0)} flag level.
-          This is shown for information only and does not change your score.
-        </p>
-      )}
-    </div>
-  );
-}
-
 const unavailable = (c: ComponentResult) => (c.applicable ? null : <p className="text-[12px] leading-snug text-muted-foreground">{c.reason}</p>);
 
 function workingsFor(c: ComponentResult, anchors: ComponentResultAnchors, unit: string, explanation: string) {
@@ -165,9 +135,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           </div>
           {unavailable(a)}
-          {workingsFor(a, s.top5Stocks, "Top-5 stocks (% of portfolio)", "The combined share of the portfolio held in the five biggest individual stocks.")}
         </div>
       ),
+      calculation: workingsFor(a, s.top5Stocks, "Top-5 stocks (% of portfolio)", "The combined share of the portfolio held in the five biggest individual stocks."),
     },
     {
       id: b.id,
@@ -184,9 +154,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           )}
           {unavailable(b)}
-          {workingsFor(b, s.largestStock, "Largest stock (% of portfolio)", "The share of the portfolio held in the single biggest individual stock.")}
         </div>
       ),
+      calculation: workingsFor(b, s.largestStock, "Largest stock (% of portfolio)", "The share of the portfolio held in the single biggest individual stock."),
     },
     {
       id: c.id,
@@ -213,9 +183,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           )}
           {unavailable(c)}
-          {workingsFor(c, s.sectorOverweight, "Overweight (percentage points)", "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.")}
         </div>
       ),
+      calculation: workingsFor(c, s.sectorOverweight, "Overweight (percentage points)", "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised."),
     },
     {
       id: d.id,
@@ -231,23 +201,12 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             {r.breadth.effectiveStocks !== null && <>; they behave like about <span className="font-mono font-medium">{r.breadth.effectiveStocks.toFixed(1)}</span> equally sized stocks</>}.
           </p>
           {unavailable(d)}
-          {workingsFor(d, s.breadth, "Effective number of stocks", "How many equally sized stocks your stock holdings behave like (1 divided by the sum of the squared weights). Only counted when stocks are most of the portfolio.")}
         </div>
       ),
+      calculation: workingsFor(d, s.breadth, "Effective number of stocks", "How many equally sized stocks your stock holdings behave like (1 divided by the sum of the squared weights). Only counted when stocks are most of the portfolio."),
     },
   ];
 
-  // Country exposure is informational: shown, flagged when one country dominates, never scored.
-  if (r.country) {
-    rows.push({
-      id: "country",
-      label: "Country exposure",
-      valueText: `${r.country.topName} ${formatPercent(r.country.topShare, 0)}`,
-      score: null,
-      state: "info",
-      workings: <CountryList country={r.country} />,
-    });
-  }
   return rows;
 }
 
