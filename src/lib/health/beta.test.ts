@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betaSummary, equityBeta, type BetaResult } from "./beta";
+import { betaSummary, equityBeta, scenariosFor, type BetaResult } from "./beta";
 import type { BetaRecord, HoldingClass, Position } from "@/lib/portfolio/types";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
@@ -55,6 +55,22 @@ describe("portfolio beta (equity-value-weighted, provider betas)", () => {
     expect(r.scenarios[2].equityChangePct).toBeCloseTo(10.4, 10);
     expect(r.scenarios[2].equityChangeValue).toBeCloseTo(104, 10);
     expect(r.scenarios[3].equityChangeValue).toBeCloseTo(208, 10);
+  });
+});
+
+describe("scenariosFor (also used by the 'what if my beta were...' slider)", () => {
+  it("worked example: $1,000 of equities at a what-if beta of 1.5: market -20% is -30% = -$300; +10% is +15% = +$150", () => {
+    const s = scenariosFor(1.5, 1000, [-20, -10, 10, 20]);
+    expect(s.map((x) => x.equityChangePct)).toEqual([-30, -15, 15, 30]);
+    expect(s.map((x) => x.equityChangeValue)).toEqual([-300, -150, 150, 300]);
+  });
+  it("at the portfolio's own beta it gives exactly the scenarios the result carries", () => {
+    const r = run([pos("A", 600), pos("B", 400)], { A: rec(1.2), B: rec(0.8) });
+    expect(scenariosFor(r.portfolioBeta!, r.coveredValue, [-20, -10, 10, 20])).toEqual(r.scenarios);
+  });
+  it("a beta of 0 means no change, and a negative beta moves against the market", () => {
+    expect(scenariosFor(0, 1000, [-20, 20]).map((x) => x.equityChangeValue + 0)).toEqual([0, 0]);
+    expect(scenariosFor(-0.5, 1000, [-20, 20]).map((x) => x.equityChangeValue)).toEqual([100, -100]);
   });
 });
 

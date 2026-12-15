@@ -96,6 +96,14 @@ export interface BetaResult {
   stale: string[];
 }
 
+/**
+ * What the covered equity holdings would do for each market move if the portfolio had this `beta`: change % = beta x move, and
+ * change in dollars = value x beta x move. Used for the scenario table and chart, and by the "what if my beta were..." slider.
+ */
+export function scenariosFor(beta: number, coveredValue: number, moves: readonly number[]): BetaScenario[] {
+  return moves.map((move) => ({ marketMovePct: move, equityChangePct: beta * move, equityChangeValue: coveredValue * beta * (move / 100) }));
+}
+
 const pct0 = (fraction: number) => `${(fraction * 100).toFixed(1)}%`;
 
 /** One plain-English sentence about the beta relative to the market (not the target: low or high beta is not good or bad by itself). */
@@ -207,10 +215,6 @@ export function equityBeta(input: BetaInput, settings: BetaSettings = DEFAULT_BE
     headlineUnit: `portfolio beta vs market ${settings.market.toFixed(2)} · your target ${target.toFixed(2)}`,
     summary: betaSummary(portfolioBeta, settings.market),
     contributors,
-    scenarios: settings.scenarios.map((move) => ({
-      marketMovePct: move,
-      equityChangePct: portfolioBeta * move,
-      equityChangeValue: coveredValue * portfolioBeta * (move / 100),
-    })),
+    scenarios: scenariosFor(portfolioBeta, coveredValue, settings.scenarios),
   };
 }

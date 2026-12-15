@@ -6,7 +6,7 @@ import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tool
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BETA } from "@/config/health";
-import { DEFAULT_BETA_SETTINGS, type BetaResult } from "@/lib/health/beta";
+import { DEFAULT_BETA_SETTINGS, scenariosFor, type BetaResult, type BetaScenario } from "@/lib/health/beta";
 import { formatCurrency, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
@@ -139,8 +139,8 @@ function ContributorsTable({ result }: { result: BetaResult }) {
 }
 
 /** Vertical bars: the estimated change in the value of the equity holdings for each market move, in dollars, written on the bar. */
-function ScenarioChart({ result }: { result: BetaResult }) {
-  const data = result.scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
+function ScenarioChart({ scenarios, beta, changed }: { scenarios: BetaScenario[]; beta: number; changed: boolean }) {
+  const data = scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
   return (
     <div>
       <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -150,7 +150,7 @@ function ScenarioChart({ result }: { result: BetaResult }) {
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-[2px]" style={{ background: DOWN }} /> Market goes down
         </span>
-        <span className="ml-auto">Estimated change in the value of your equity holdings</span>
+        <span className="ml-auto">Estimated change in the value of your equity holdings{changed ? ` at a beta of ${beta.toFixed(2)}` : ""}</span>
       </div>
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
@@ -190,10 +190,67 @@ function ScenarioChart({ result }: { result: BetaResult }) {
   );
 }
 
+/** The "what if my beta were..." slider: starts at the portfolio's real beta, moves to any beta, and "Reset beta" puts it back. */
+function BetaSlider({ original, value, onChange, onReset }: { original: number; value: number; onChange: (v: number) => void; onReset: () => void }) {
+  const min = 0;
+  const max = Math.max(2.5, Math.ceil((original + 0.5) * 10) / 10);
+  const changed = Math.abs(value - original) >= 0.005;
+  const at = (v: number) => `${((v - min) / (max - min)) * 100}%`;
+  return (
+    <div className="rounded-sm border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div>
+          <label htmlFor="what-if-beta" className="label-caps">
+            What if your equity beta were different?
+          </label>
+          <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">Drag the meter to try another beta; the bars and table below update. Your real portfolio is not changed.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-2xl font-semibold tabular-nums" aria-live="polite">
+            {value.toFixed(2)}
+          </span>
+          <Button type="button" size="sm" variant="outline" disabled={!changed} onClick={onReset}>
+            Reset beta
+          </Button>
+        </div>
+      </div>
+      <div className="relative mt-3 px-1.5">
+        <input
+          id="what-if-beta"
+          type="range"
+          min={min}
+          max={max}
+          step={0.01}
+          value={value}
+          aria-valuetext={`Beta ${value.toFixed(2)}${changed ? "" : ", your current beta"}`}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="h-2 w-full cursor-pointer accent-primary"
+        />
+        {/* Where the portfolio really is, so the starting point is never lost. */}
+        <div className="pointer-events-none relative mt-1 h-7 text-[11px] text-muted-foreground" aria-hidden>
+          <span className="absolute -translate-x-1/2 text-center" style={{ left: at(original) }}>
+            <span className="mx-auto block h-1.5 w-px bg-primary" />
+            Your beta {original.toFixed(2)}
+          </span>
+          <span className="absolute left-0 font-mono">{min.toFixed(1)}</span>
+          <span className="absolute right-0 font-mono">{max.toFixed(1)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ScenarioTable({ result }: { result: BetaResult }) {
+  const original = result.portfolioBeta ?? 1;
+  // null = "at my real beta". Kept here only (not saved), so a reload or a reset is back to the real portfolio.
+  const [whatIf, setWhatIf] = useState<number | null>(null);
+  const beta = whatIf ?? original;
+  const changed = whatIf !== null && Math.abs(whatIf - original) >= 0.005;
+  const scenarios = changed ? scenariosFor(beta, result.coveredValue, result.scenarios.map((s) => s.marketMovePct)) : result.scenarios;
   return (
     <div className="space-y-3">
-      <ScenarioChart result={result} />
+      <BetaSlider original={original} value={beta} onChange={setWhatIf} onReset={() => setWhatIf(null)} />
+      <ScenarioChart scenarios={scenarios} beta={beta} changed={changed} />
       <table className="w-full text-[12px]">
         <thead>
           <tr className="text-left text-muted-foreground">
@@ -203,7 +260,7 @@ function ScenarioTable({ result }: { result: BetaResult }) {
           </tr>
         </thead>
         <tbody>
-          {result.scenarios.map((s) => (
+          {scenarios.map((s) => (
             <tr key={s.marketMovePct} className="border-t">
               <td className="py-1.5 font-mono tabular-nums">{signedPct(s.marketMovePct)}</td>
               <td className="py-1.5 text-right font-mono tabular-nums">{signedPct(s.equityChangePct)}</td>
@@ -214,7 +271,8 @@ function ScenarioTable({ result }: { result: BetaResult }) {
       </table>
       <p className="text-[12px] leading-snug text-foreground">Applies to equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of total portfolio change.</p>
       <p className="text-[12px] leading-snug text-muted-foreground">
-        Estimated as the value of the equity holdings that have a beta ({formatCurrency(result.coveredValue)}) × portfolio beta × the market’s move. Real results differ, because beta is only a rough guide to how a holding has moved with the market.
+        Estimated as the value of the equity holdings that have a beta ({formatCurrency(result.coveredValue)}) × beta × the market’s move
+        {changed ? `, using the what-if beta of ${beta.toFixed(2)} instead of your real ${original.toFixed(2)}` : ""}. Real results differ, because beta is only a rough guide to how a holding has moved with the market.
       </p>
     </div>
   );
