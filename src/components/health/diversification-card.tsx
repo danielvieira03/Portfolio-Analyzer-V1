@@ -81,10 +81,19 @@ function TopStocksTube({ stocks }: { stocks: readonly WeightedHolding[] }) {
           otherLabel="Rest of your portfolio"
         />
       </div>
-      <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
-        {stocks.map((h) => `${h.ticker} ${formatPercent(h.weight, 1)}`).join(" · ")}
-      </p>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+      <ul className="mt-2 divide-y rounded-sm border text-[13px]">
+        {[...stocks]
+          .sort((a, b) => b.weight - a.weight || a.ticker.localeCompare(b.ticker))
+          .map((h) => (
+            <li key={h.ticker} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+              <span className="min-w-0 truncate">
+                <span className="font-mono font-medium">{h.ticker}</span> <span>{h.name}</span>
+              </span>
+              <span className="shrink-0 font-mono tabular-nums">{formatPercent(h.weight, 1)}</span>
+            </li>
+          ))}
+      </ul>
+      <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
         The tube is your whole portfolio, cash included. The filled part is your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`} ({formatPercent(together, 1)}), and each divider marks where one stock ends
         and the next begins. Only individual stocks are counted here: funds are never treated as stock concentration.
       </p>
