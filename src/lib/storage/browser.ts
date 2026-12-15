@@ -1,7 +1,7 @@
 // The one portfolio store of this browser, and the actions the screens call to change it.
 // BROWSER ONLY: it uses window.localStorage, so never import it from server code.
 
-import { demoDoc, emptyDoc, fillSubtypes, importHoldings, addHolding, clearDemo, removeHolding, saveHolding, setCash, setTargetBeta } from "@/lib/portfolio/ledger";
+import { demoDoc, emptyDoc, fillSubtypes, importHoldings, addHolding, clearDemo, removeHolding, saveHolding, setCash, setExpenseOverride, setTargetBeta } from "@/lib/portfolio/ledger";
 import type { DemoId } from "@/config/demo-portfolios";
 import type { AddOutcome, DuplicateChoice, ImportDuplicateChoice, ImportResult } from "@/lib/portfolio/ledger";
 import type { HoldingInput } from "@/lib/holdings/schema";
@@ -59,6 +59,11 @@ export function setCashInPortfolio(amount: number): void {
 /** Save the visitor's target beta (Portfolio Health tab). */
 export function setTargetBetaInPortfolio(value: number): void {
   getBrowserStore().update((doc) => setTargetBeta(doc, value));
+}
+
+/** Save (or, with null, remove) the visitor's own expense ratio for a fund, in percent a year (Portfolio Health tab). */
+export function setExpenseOverrideInPortfolio(ticker: string, pct: number | null): void {
+  getBrowserStore().update((doc) => setExpenseOverride(doc, ticker, pct));
 }
 
 /** Start with one of the demo portfolios. It replaces whatever is saved here; the visitor's learned funds and Health settings are kept. */

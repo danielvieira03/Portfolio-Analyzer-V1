@@ -72,6 +72,8 @@ export const BETA = {
 
 /** Fund-level expense ratio (percent a year), measured on the FUND sleeve so holding stocks never hides fund costs. */
 export const EXPENSE = {
+  /** A manually entered expense ratio (percent a year) must be between these. */
+  manualRange: { min: 0, max: 10 },
   fundSleeve: [{ x: 0.1, score: 100 }, { x: 0.25, score: 75 }, { x: 0.4, score: 50 }, { x: 0.75, score: 0 }] satisfies Anchor[],
 } as const;
 

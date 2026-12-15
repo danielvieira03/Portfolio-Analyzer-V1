@@ -42,6 +42,15 @@ export interface BetaRecord {
   checkedAt: string;
 }
 
+/**
+ * A fund's expense ratio (percent a year, 0.03 = 0.03%) from the market data provider, saved in the browser per ticker with the time of the
+ * lookup. `pct` null = the provider had none (asked again after a week). The visitor's own manual values are kept separately (`expenseOverrides`).
+ */
+export interface ExpenseRecord {
+  pct: number | null;
+  checkedAt: string;
+}
+
 /** Settings the visitor can change on the Portfolio Health tab (saved with the portfolio, in Backup too). Every field is optional. */
 export interface HealthSettings {
   /** The beta the visitor wants the equity part of the portfolio to have (default 1.00, the market). */

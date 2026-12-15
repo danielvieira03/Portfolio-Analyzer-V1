@@ -4,6 +4,7 @@
 
 import type { EtfBreakdown } from "@/lib/portfolio/types";
 import { buildBreakdown, type FundRequest } from "./breakdown";
+import { parseExpenseRatio } from "./expense-ratio";
 import { parseProfile, type MarketProfile } from "./profile";
 
 const BASE = "https://financialmodelingprep.com/stable/profile";
@@ -151,6 +152,48 @@ export async function fetchBreakdowns(funds: FundRequest[], now: Date = new Date
     if (errors === unique.length) return { status: "unreachable", breakdowns };
   }
   return { status: "ok", breakdowns };
+}
+
+// ---- Fund expense ratios ----
+
+export interface ExpenseRatioResult {
+  status: BreakdownStatus;
+  /** Only funds the provider answered for: the ratio in percent a year, or null when it answered with none. Anything else keeps its saved value. */
+  ratios: Map<string, number | null>;
+}
+
+/**
+ * Look up the expense ratio of many funds, a few at a time (1 call per fund, the "ETF info" answer). A usage limit stops the run; a fund the
+ * plan doesn't cover, or that failed, is skipped (never recorded as "no data", so a saved value stays). Funds answered are always returned.
+ */
+export async function fetchExpenseRatios(tickers: string[]): Promise<ExpenseRatioResult> {
+  const key = process.env.FINANCIAL_MODELING_API_KEY?.trim();
+  const ratios = new Map<string, number | null>();
+  if (!key) return { status: "no_key", ratios };
+
+  const unique = [...new Set(tickers)];
+  let next = 0;
+  let limit = false;
+  let restricted = 0;
+  let errors = 0;
+  const worker = async () => {
+    while (!limit && next < unique.length) {
+      const ticker = unique[next++];
+      const answer = await fetchWeights("info", ticker, key);
+      if (answer === "limit") limit = true;
+      else if (answer === "restricted") restricted++;
+      else if (answer === "error") errors++;
+      else ratios.set(ticker, answer === "empty" ? null : parseExpenseRatio(answer));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, unique.length) }, worker));
+
+  if (limit) return { status: "limit", ratios };
+  if (unique.length > 0 && ratios.size === 0) {
+    if (restricted > 0) return { status: "restricted", ratios };
+    if (errors === unique.length) return { status: "unreachable", ratios };
+  }
+  return { status: "ok", ratios };
 }
 
 // ---- The S&P 500 benchmark (SPY's sector weights) ----

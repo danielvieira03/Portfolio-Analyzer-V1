@@ -3,7 +3,7 @@
 // (src/lib/storage) saves the result. These rules are ported from the old server database code.
 
 import { demoById, type DemoId } from "@/config/demo-portfolios";
-import { BETA } from "@/config/health";
+import { BETA, EXPENSE } from "@/config/health";
 import { DEMO_BREAKDOWNS } from "@/config/demo-data";
 import { FUND_LIBRARY } from "@/config/fund-library";
 import { isValidSubtype } from "@/config/subtypes";
@@ -12,7 +12,7 @@ import { fundDurations } from "@/lib/funds/duration";
 import type { FundRecord } from "@/lib/funds/library";
 import type { PricePlan } from "@/lib/market/refresh-plan";
 import { mergePositions } from "./calc";
-import type { BetaRecord, DurationRecord, EtfBreakdown, HealthSettings, Position } from "./types";
+import type { BetaRecord, DurationRecord, EtfBreakdown, ExpenseRecord, HealthSettings, Position } from "./types";
 
 export const DOC_VERSION = 1;
 
@@ -37,6 +37,10 @@ export interface PortfolioDoc {
   sectorTries: Record<string, string>;
   /** Each equity's beta from the market data, by upper-case ticker, looked up again after `BETA.refreshDays` (see `BetaRecord`). Added for Portfolio Health: older saves have none. */
   betas: Record<string, BetaRecord>;
+  /** Each fund's expense ratio (percent a year) from the market data, by upper-case ticker, looked up again after a week (see `ExpenseRecord`). Added for Portfolio Health: older saves have none. */
+  expenseRatios: Record<string, ExpenseRecord>;
+  /** Expense ratios (percent a year) the visitor typed in by hand, by upper-case ticker. Kept apart from `expenseRatios`, so a refresh never overwrites them. Added for Portfolio Health: older saves have none. */
+  expenseOverrides: Record<string, number>;
   /** The visitor's Portfolio Health settings (see `HealthSettings`). Added for Portfolio Health: older saves have none. */
   healthSettings: HealthSettings;
 }
@@ -68,7 +72,7 @@ const fromInput = (h: HoldingInput, id: string, noLivePrice = false): Position =
 
 /** A portfolio with nothing in it (a visitor who starts with their own file, or whose saved copy was damaged). */
 export function emptyDoc(): PortfolioDoc {
-  return { version: DOC_VERSION, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, healthSettings: {} };
+  return { version: DOC_VERSION, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, expenseRatios: {}, expenseOverrides: {}, healthSettings: {} };
 }
 
 /** One of the demo portfolios as a saved portfolio: marked as demo data, with the demo funds' weights already in. */
@@ -387,4 +391,39 @@ export function addLearnedFunds(doc: PortfolioDoc, funds: FundRecord[]): Portfol
     fresh.push({ ...f, ticker: t });
   }
   return fresh.length > 0 ? { ...doc, learnedFunds: [...doc.learnedFunds, ...fresh] } : doc;
+}
+
+/**
+ * Save freshly looked-up expense ratios (`fresh`: by upper-case ticker, percent a year, or null = the provider had none). Funds not in `fresh`
+ * keep what they had. An answer of "none" never erases a saved number (its lookup time is still updated, so it is not asked again at every
+ * refresh). The visitor's own manual values are not touched. Not an edit: it never changes whether the portfolio counts as demo data.
+ */
+export function applyExpenseRatios(doc: PortfolioDoc, fresh: Record<string, number | null>, now: Date): PortfolioDoc {
+  const entries = Object.entries(fresh);
+  if (entries.length === 0) return doc;
+  const next = { ...doc.expenseRatios };
+  for (const [ticker, pct] of entries) {
+    const saved = next[ticker];
+    next[ticker] = { pct: pct === null && saved?.pct != null ? saved.pct : pct, checkedAt: now.toISOString() };
+  }
+  return { ...doc, expenseRatios: next };
+}
+
+/**
+ * Save (or, with null, remove) the visitor's own expense ratio for a fund: percent a year, between the allowed limits. Anything out of range
+ * or not a number changes nothing. Not an edit: it never changes whether the portfolio counts as demo data.
+ */
+export function setExpenseOverride(doc: PortfolioDoc, ticker: string, pct: number | null): PortfolioDoc {
+  const t = ticker.trim().toUpperCase();
+  if (!t) return doc;
+  if (pct === null) {
+    if (!(t in doc.expenseOverrides)) return doc;
+    const { [t]: _removed, ...rest } = doc.expenseOverrides;
+    void _removed;
+    return { ...doc, expenseOverrides: rest };
+  }
+  const { min, max } = EXPENSE.manualRange;
+  if (!Number.isFinite(pct) || pct < min || pct > max) return doc;
+  const value = Math.round(pct * 1000) / 1000;
+  return doc.expenseOverrides[t] === value ? doc : { ...doc, expenseOverrides: { ...doc.expenseOverrides, [t]: value } };
 }

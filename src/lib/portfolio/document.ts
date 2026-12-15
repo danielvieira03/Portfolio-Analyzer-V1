@@ -53,6 +53,14 @@ const betasSchema = z
   .record(z.string().min(1).max(12), z.object({ beta: z.number().finite().min(-20).max(20).nullable(), checkedAt: isoTime }))
   .refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
 
+// Funds' expense ratios from the market data (percent a year), by ticker, and the ones the visitor typed in by hand (Portfolio Health).
+const expenseRatiosSchema = z
+  .record(z.string().min(1).max(12), z.object({ pct: z.number().finite().min(0).max(20).nullable(), checkedAt: isoTime }))
+  .refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
+const expenseOverridesSchema = z
+  .record(z.string().min(1).max(12), z.number().finite().min(0).max(10))
+  .refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
+
 // The visitor's Portfolio Health settings. Every field is optional, so an older save (or a backup) with none loads as "all defaults".
 const healthSettingsSchema = z.object({ targetBeta: z.number().finite().min(0).max(3).optional() });
 
@@ -90,6 +98,8 @@ const storedDoc = z.object({
   sectorTries: triesSchema.catch({}),
   // Added for Portfolio Health: older saved portfolios have none. Looked-up data and settings only: if damaged they are dropped, never the portfolio.
   betas: betasSchema.catch({}),
+  expenseRatios: expenseRatiosSchema.catch({}),
+  expenseOverrides: expenseOverridesSchema.catch({}),
   healthSettings: healthSettingsSchema.catch({}),
 });
 
@@ -118,6 +128,8 @@ const backupFile = z.object({
   durations: durationsSchema.catch({}),
   sectorTries: triesSchema.catch({}),
   betas: betasSchema.catch({}),
+  expenseRatios: expenseRatiosSchema.catch({}),
+  expenseOverrides: expenseOverridesSchema.catch({}),
   healthSettings: healthSettingsSchema.catch({}),
 });
 
@@ -148,6 +160,8 @@ export function exportBackup(doc: PortfolioDoc, now: Date): string {
       durations: doc.durations,
       sectorTries: doc.sectorTries,
       betas: doc.betas,
+      expenseRatios: doc.expenseRatios,
+      expenseOverrides: doc.expenseOverrides,
       healthSettings: doc.healthSettings,
     },
     null,
@@ -208,6 +222,8 @@ export function parseBackup(text: string, newId: () => string = () => globalThis
       durations: file.data.durations,
       sectorTries: file.data.sectorTries,
       betas: file.data.betas,
+      expenseRatios: file.data.expenseRatios,
+      expenseOverrides: file.data.expenseOverrides,
       healthSettings: file.data.healthSettings,
     },
   };

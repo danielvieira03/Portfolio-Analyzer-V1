@@ -5,6 +5,7 @@ import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
 import { betaRows } from "@/components/health/beta-card";
+import { expenseRows } from "@/components/health/expense-card";
 import { DiversificationCoverage, diversificationRows } from "@/components/health/diversification-card";
 import { HealthGauge } from "@/components/health/health-gauge";
 import { HealthSkeleton } from "@/components/health/health-skeleton";
@@ -17,15 +18,17 @@ import { useBenchmark } from "@/components/providers/use-benchmark";
 import { usePortfolio } from "@/components/providers/use-portfolio";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { BETA, EXPENSE, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
-import { setTargetBetaInPortfolio } from "@/lib/storage/browser";
+import { BETA, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { setExpenseOverrideInPortfolio, setTargetBetaInPortfolio } from "@/lib/storage/browser";
 import { equityBeta } from "@/lib/health/beta";
+import { expenseRatio } from "@/lib/health/expense";
 import { diversification } from "@/lib/health/diversification";
 import { interpolate, roundScore, statusFor, weightedAverage, type Anchor } from "@/lib/health/scoring";
 
 // Diversification & Concentration is REAL (Step 1: calculated from the visitor's portfolio by `lib/health/diversification.ts`).
 // Equity Beta vs Market is REAL too (Step 2: the provider's betas, saved in the visitor's browser, in `lib/health/beta.ts`).
-// The other two cards below are still PLACEHOLDERS (marked "Preview"): the real metrics arrive in Steps 3-4 and the real overall
+// Expense Ratio is REAL too (Step 3: the provider's fund fees plus the visitor's own, in `lib/health/expense.ts`).
+// The Income card below is still a PLACEHOLDER (marked "Preview"): the real metric arrives in Step 4 and the real overall
 // score in Step 5. The sample inputs are not read from the portfolio, but every score and status shown IS worked out with the real
 // scoring code and the real anchors from the config.
 interface SampleComponent {
@@ -62,15 +65,6 @@ const SAMPLE: SampleMetric[] = [
     componentsHeading: "Score",
     components: [{ id: "income", name: "Top-3 income share", label: "Top-3 holdings, share of annual income", value: 78, valueText: "78%", anchors: INCOME.top3Share, anchorUnit: "Top-3 share of income (%)", explanation: "The share of your annual income that comes from your three biggest income-producing holdings.", weight: 1 }],
   },
-  {
-    id: "expense",
-    title: "Expense Ratio",
-    info: "What your funds and ETFs charge you each year (fund-level costs only).",
-    headline: { value: "$412", unit: "per year in fund fees" },
-    summary: "Your funds cost about 0.18% a year, which is low.",
-    componentsHeading: "Score",
-    components: [{ id: "expense", name: "Fund expense ratio", label: "Fund-level expense ratio (fund holdings only)", value: 0.18, valueText: "0.18%", anchors: EXPENSE.fundSleeve, anchorUnit: "Expense ratio (% a year)", explanation: "The average yearly fee across your funds and ETFs, weighted by how much you hold in each.", weight: 1 }],
-  },
 ];
 
 // Worked out once with the real scoring code.
@@ -79,7 +73,7 @@ const SCORED = SAMPLE.map((m) => {
   const metricScore = weightedAverage(parts.map((p) => ({ id: p.id, score: p.score, weight: p.weight }))).score;
   return { ...m, parts, score: metricScore };
 });
-const CARD_IDS = ["diversification", "beta", ...SCORED.map((m) => m.id)];
+const CARD_IDS = ["diversification", "beta", "income", "expense"];
 
 /** What one card needs, whether it is the real Diversification card or a placeholder. */
 interface CardModel {
@@ -101,7 +95,7 @@ export function HealthView() {
   const cards = useOpenCards(CARD_IDS);
 
   if (!state) return <HealthSkeleton />;
-  const { holdings, cash, etfBreakdowns, betas, healthSettings, isDemoData } = state.doc;
+  const { holdings, cash, etfBreakdowns, betas, expenseRatios, expenseOverrides, healthSettings, isDemoData } = state.doc;
   const subtitle = "How balanced, costly and income-dependent your portfolio is";
 
   if (holdings.length === 0) {
@@ -118,6 +112,8 @@ export function HealthView() {
   // Step 2: the real Equity Beta metric, scored against the visitor's target beta.
   const target = healthSettings.targetBeta ?? BETA.defaultTarget;
   const beta = equityBeta({ positions: holdings, betas, target, now: new Date() });
+  // Step 3: the real Expense Ratio metric (fund-level costs, in dollars first).
+  const expense = expenseRatio({ positions: holdings, cash, expenseRatios, expenseOverrides });
   const models: CardModel[] = [
     {
       id: "diversification",
@@ -164,6 +160,23 @@ export function HealthView() {
         workings: <HowCalculated name={p.name} inputLabel={p.label} inputValue={p.value} inputText={p.valueText} anchors={p.anchors} anchorUnit={p.anchorUnit} explanation={p.explanation} />,
       })),
     })),
+    {
+      id: "expense",
+      title: "Expense Ratio",
+      info: "What your funds and ETFs charge you each year (fund-level costs only), scored on the funds you hold.",
+      headline: { value: expense.headlineValue, unit: expense.headlineUnit },
+      score: expense.score,
+      summary: expense.summary,
+      preview: false,
+      rows: expenseRows(expense, setExpenseOverrideInPortfolio),
+      footer:
+        expense.availability === "not_applicable" ? undefined : (
+          <p>
+            Fund-level costs only (advisory fees, commissions and trading costs are not included). Data coverage: expense data covers {expense.coverage === null ? "–" : `${(expense.coverage * 100).toFixed(1)}%`} of your fund value.
+            {expense.missing.length > 0 && ` No expense ratio for: ${expense.missing.map((m) => m.ticker).join(", ")}.`}
+          </p>
+        ),
+    },
   ];
   const stateOf = (score: number | null) => (score === null ? ("insufficient" as const) : statusFor(score, STATUS_THRESHOLDS));
 
@@ -214,8 +227,8 @@ export function HealthView() {
             </p>
             <Scoreboard rows={boardRows} onSelect={selectCard} />
             <p className="text-[12px] leading-snug text-muted-foreground">
-              Diversification and Equity Beta are now calculated from your portfolio; the cards marked Preview still show placeholder numbers
-              until their steps are built, so this overall score is a preview too. Click a row to jump to its card.
+              Diversification, Equity Beta and Expense Ratio are now calculated from your portfolio; the card marked Preview still shows placeholder numbers
+              until its step is built, so this overall score is a preview too. Click a row to jump to its card.
             </p>
           </div>
         </div>

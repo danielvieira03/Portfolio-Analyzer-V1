@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { equityBeta } from "@/lib/health/beta";
+import { expenseRatio } from "@/lib/health/expense";
 import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
@@ -109,6 +110,36 @@ describe("buildPortfolioSnapshot", () => {
     expect(snap.topContributors[0].ticker).toBe("S1");
     expect(snap.ifMarketMoves).toHaveLength(4);
     expect(buildPortfolioSnapshot(doc)!.dataNotes.join(" ")).toContain("No beta for equity holdings: S3");
+  });
+
+  it("includes the expense ratio (annual fee, both percentages, costliest funds, funds with no data) using the shared calculation", () => {
+    const etf = (n: number, shares: number): Position => ({ ...stock(n, { shares }), sector: "Diversified", ticker: `F${n}` });
+    const doc: PortfolioDoc = {
+      ...docWith([etf(1, 100), etf(2, 50), etf(3, 10), stock(4, { shares: 50 })], 500),
+      expenseRatios: { F1: { pct: 0.1, checkedAt: "2026-12-08T12:00:00.000Z" }, F2: { pct: 0.5, checkedAt: "2026-12-08T12:00:00.000Z" } },
+      expenseOverrides: { F2: 0.4 },
+    };
+    const snap = buildPortfolioSnapshot(doc)!.portfolioHealth.expenseRatio;
+    const direct = expenseRatio({ positions: doc.holdings, cash: doc.cash, expenseRatios: doc.expenseRatios, expenseOverrides: doc.expenseOverrides });
+    expect(snap.annualFeeDollars).toBeCloseTo(direct.annualFee!, 2);
+    expect(snap.fundSleeveExpenseRatioPct).toBeCloseTo(direct.fundSleevePct!, 3);
+    expect(snap.portfolioExpenseRatioPct).toBeCloseTo(direct.portfolioPct!, 3);
+    expect(snap.scoreOutOf100).toBe(Math.round(direct.score!));
+    expect(snap.fundsWithoutExpenseRatio).toEqual(["F3"]); // no ratio: left out, listed, never counted as free
+    expect(snap.costliestFunds.find((f) => f.ticker === "F2")?.typedInByVisitor).toBe(true); // the visitor's 0.4% replaced the provider's 0.5%
+    expect(snap.costliestFunds.find((f) => f.ticker === "F2")?.expenseRatioPct).toBe(0.4);
+    expect(buildPortfolioSnapshot(doc)!.dataNotes.join(" ")).toContain("No expense ratio for funds: F3");
+  });
+
+  it("says the expense ratio is not scored when there are no funds or too little data", () => {
+    const noFunds = buildPortfolioSnapshot(docWith([stock(1)]))!.portfolioHealth.expenseRatio;
+    expect(noFunds.scoreOutOf100).toBeNull();
+    expect(noFunds.annualFeeDollars).toBeNull();
+    expect(typeof noFunds.notScoredBecause).toBe("string");
+    const noData = buildPortfolioSnapshot(docWith([{ ...stock(2), sector: "Diversified", ticker: "NOFEE" }]))!.portfolioHealth.expenseRatio;
+    expect(noData.scoreOutOf100).toBeNull();
+    expect(noData.dataCoveragePct).toBe(0);
+    expect(noData.fundsWithoutExpenseRatio).toEqual(["NOFEE"]);
   });
 
   it("says beta is not scored when there is too little data (no guessed number)", () => {
