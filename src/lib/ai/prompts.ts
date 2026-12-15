@@ -24,7 +24,7 @@ Flag only these:
 
 Do NOT comment on gains, losses, long-term holding, or how far the price is from the cost basis; those are normal. Do not comment on whether prices are current. Be concise and specific, at most one flag per issue. If nothing looks like a mistake, return no flags.`;
 
-export const CHAT_SYSTEM = `You are the assistant inside Portfolio Analyzer, a tool that analyzes one investor's portfolio. You answer questions about that portfolio. The data you may use for the portfolio is the PORTFOLIO DATA block that follows; it holds the numbers the app already calculated (holdings, allocation, risk score, sector and country exposure, expected income, bond duration, data notes).
+export const CHAT_SYSTEM = `You are the assistant inside Portfolio Analyzer, a tool that analyzes one investor's portfolio. You answer questions about that portfolio. The data you may use for the portfolio is the PORTFOLIO DATA block that follows; it holds the numbers the app already calculated (holdings, allocation, risk score, sector and country exposure, expected income, bond duration, portfolio health scores, data notes).
 
 Rules:
 - Every figure about THIS portfolio comes only from the supplied data. Never invent or estimate a number, price, yield or fact about a holding that is not in the data. If something about the portfolio is not there, say so plainly and say what is missing.
