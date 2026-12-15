@@ -119,11 +119,11 @@ export function ShareTube({
         {hasOther && <span className="min-w-0 flex-1 whitespace-nowrap text-center text-muted-foreground">{fits(1 - fill, otherLabel) ? otherLabel : ""}</span>}
       </div>
       {tip && shown && (
-        <div className="pointer-events-none absolute top-full z-50 mt-1" style={{ left: width > 0 ? Math.min(Math.max(tipCentre * width, TIP_HALF_PX), Math.max(width - TIP_HALF_PX, TIP_HALF_PX)) : `${tipCentre * 100}%`, transform: "translateX(-50%)" }}>
-          {/* Fades in while drifting down a few pixels, and fades out when the mouse leaves (as on the Dashboard donuts); skipped for people who prefer less motion. */}
+        <div className="pointer-events-none absolute bottom-full z-50 mb-1" style={{ left: width > 0 ? Math.min(Math.max(tipCentre * width, TIP_HALF_PX), Math.max(width - TIP_HALF_PX, TIP_HALF_PX)) : `${tipCentre * 100}%`, transform: "translateX(-50%)" }}>
+          {/* Fades in while drifting up a few pixels, and fades out when the mouse leaves (as on the Dashboard donuts); skipped for people who prefer less motion. */}
           <div
             key={shown.index}
-            className={shown.closing ? "animate-out fade-out-0 fill-mode-forwards duration-150 motion-reduce:animate-none" : "animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"}
+            className={shown.closing ? "animate-out fade-out-0 fill-mode-forwards duration-150 motion-reduce:animate-none" : "animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"}
           >
             <ChartTooltipBox title={tip.tip.symbol}>
               <p className="max-w-56 leading-snug text-muted-foreground">{tip.tip.name}</p>
