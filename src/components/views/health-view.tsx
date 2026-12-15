@@ -7,7 +7,6 @@ import { betaRows } from "@/components/health/beta-card";
 import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
 import { EditThresholdsDialog } from "@/components/health/edit-thresholds-dialog";
 import { MethodologyPanel } from "@/components/health/methodology-panel";
-import { Takeaways } from "@/components/health/takeaways";
 import { DiversificationCoverage, diversificationRows } from "@/components/health/diversification-card";
 import { expenseRows } from "@/components/health/expense-card";
 import { HealthGauge } from "@/components/health/health-gauge";
@@ -26,7 +25,7 @@ import { healthReport } from "@/lib/health/overall";
 import { roundScore, statusFor } from "@/lib/health/scoring";
 import { setExpenseOverrideInPortfolio, setTargetBetaInPortfolio } from "@/lib/storage/browser";
 
-// All four metrics, the overall score, the summary and the key takeaways come from `healthReport` in `lib/health/overall.ts` (pure, tested, no AI),
+// All four metrics, the overall score, the summary and the summary come from `healthReport` in `lib/health/overall.ts` (pure, tested, no AI),
 // run with the visitor's own thresholds (`healthSettings`, edited in the "Edit thresholds" dialog).
 const CARD_IDS = ["diversification", "beta", "income", "expense"];
 
@@ -192,8 +191,6 @@ export function HealthView() {
           </div>
         </div>
       </section>
-
-      <Takeaways items={report.takeaways} onSelect={selectCard} />
 
       <div className="space-y-3">
         {models.map((m) => (

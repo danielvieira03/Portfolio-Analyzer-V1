@@ -1,4 +1,4 @@
-// Portfolio Health: the overall score, its one-line summary and the key takeaways. Pure: no network, no browser, no AI; the words come from
+// Portfolio Health: the overall score and its one-line summary. Pure: no network, no browser, no AI; the words come from
 // fixed rules. It runs the four metrics with the visitor's settings, then combines the ones that have a score: a metric with no score
 // (not applicable, or too little data) is left out and the other weights are re-normalised, never counted as 0 or 100.
 
@@ -29,15 +29,6 @@ export interface MetricPart {
   effectiveWeight: number;
 }
 
-export interface Takeaway {
-  cardId: MetricId;
-  cardTitle: string;
-  label: string;
-  valueText: string;
-  score: number;
-  status: Status;
-}
-
 export interface HealthReport {
   settings: ResolvedHealthSettings;
   diversification: DiversificationResult;
@@ -49,8 +40,6 @@ export interface HealthReport {
   overall: number | null;
   status: Status | null;
   summary: string;
-  /** The (up to 3) lowest sub-scores across the four metrics, lowest first. */
-  takeaways: Takeaway[];
   /** Metrics left out of the overall score, with the reason, in plain English. */
   leftOut: { id: MetricId; title: string; reason: string }[];
 }
@@ -62,7 +51,6 @@ export interface HealthInput {
   now: Date;
 }
 
-const pct1 = (n: number) => `${n.toFixed(1)}%`;
 
 export function healthReport({ doc, benchmark, now }: HealthInput): HealthReport {
   const settings = resolveHealthSettings(doc.healthSettings);
@@ -108,7 +96,6 @@ export function healthReport({ doc, benchmark, now }: HealthInput): HealthReport
     overall,
     status: overall === null ? null : statusFor(overall, STATUS_THRESHOLDS),
     summary: overallSummary(parts),
-    takeaways: keyTakeaways(div, beta, income, expense),
     leftOut,
   };
 }
@@ -126,26 +113,4 @@ export function overallSummary(parts: readonly MetricPart[]): string {
     return `Every area is strong: ${strongest.title} is highest (${roundScore(strongest.score)}) and ${weakest.title} is lowest (${roundScore(weakest.score)}).`;
   }
   return `${strongest.title} is your strongest area (${roundScore(strongest.score)}), and ${weakest.title} needs the most attention (${roundScore(weakest.score)}).`;
-}
-
-/** The lowest sub-scores across the four metrics (up to `count`), lowest first. Ties are broken by card order, then label, so the list never jumps around. */
-export function keyTakeaways(div: DiversificationResult, beta: BetaResult, income: IncomeDependenceResult, expense: ExpenseResult, count = 3): Takeaway[] {
-  const all: Omit<Takeaway, "status">[] = [];
-  for (const c of div.components) {
-    if (c.score !== null) all.push({ cardId: "diversification", cardTitle: METRIC_TITLE.diversification, label: c.label, valueText: c.valueText, score: c.score });
-  }
-  if (beta.score !== null && beta.deviation !== null) {
-    all.push({ cardId: "beta", cardTitle: METRIC_TITLE.beta, label: `Distance from your target beta (${beta.targetBeta.toFixed(2)})`, valueText: beta.deviation.toFixed(2), score: beta.score });
-  }
-  if (income.score !== null && income.topSharePct !== null) {
-    all.push({ cardId: "income", cardTitle: METRIC_TITLE.income, label: "Top 3 income payers, share of annual income", valueText: pct1(income.topSharePct), score: income.score });
-  }
-  if (expense.score !== null && expense.fundSleevePct !== null) {
-    all.push({ cardId: "expense", cardTitle: METRIC_TITLE.expense, label: "Fund-level expense ratio (fund holdings only)", valueText: `${expense.fundSleevePct.toFixed(2)}%`, score: expense.score });
-  }
-  const order = (id: MetricId) => METRIC_IDS.indexOf(id);
-  return all
-    .sort((a, b) => a.score - b.score || order(a.cardId) - order(b.cardId) || a.label.localeCompare(b.label))
-    .slice(0, count)
-    .map((t) => ({ ...t, status: statusFor(t.score, STATUS_THRESHOLDS) }));
 }

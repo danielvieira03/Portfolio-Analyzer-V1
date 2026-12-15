@@ -61,7 +61,7 @@ export function MethodologyPanel({ settings }: { settings: ResolvedHealthSetting
               Equity beta is scored by its distance from <em>your</em> target beta ({settings.targetBeta.toFixed(2)} now), not by being low. Yield and total income are shown for information and do not change a score.
             </Item>
             <Item title="No AI in the scores">
-              Every score is plain arithmetic on your own holdings and the market data saved in this browser. The same portfolio and the same thresholds always give the same score. The wording of the summary and takeaways follows fixed rules too.
+              Every score is plain arithmetic on your own holdings and the market data saved in this browser. The same portfolio and the same thresholds always give the same score. The wording of the summary follows fixed rules too.
             </Item>
             <p className="border-t pt-3 text-[12px] text-muted-foreground">
               These scores are educational. They describe how your portfolio is built, they are not investment advice, and they do not say what you should buy or sell. Fund-level costs only: advisory fees, commissions and trading costs are not included.

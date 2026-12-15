@@ -118,7 +118,6 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         customThresholds: report.settings.customised,
         metrics: report.parts.map((p) => ({ metric: p.title, scoreOutOf100: p.score === null ? null : Math.round(p.score), configuredWeightPct: Math.round(p.weight * 10) / 10, effectiveWeightPct: Math.round(p.effectiveWeight * 10) / 10 })),
         leftOut: report.leftOut.map((l) => ({ metric: l.title, why: l.reason })),
-        lowestScores: report.takeaways.map((t) => ({ metric: t.cardTitle, component: t.label, measured: t.valueText, scoreOutOf100: Math.round(t.score), rating: STATUS_LABEL[t.status] })),
       },
       diversification: {
         scoreOutOf100: health.score === null ? null : Math.round(health.score),

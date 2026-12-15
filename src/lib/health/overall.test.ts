@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SP500_SECTOR_WEIGHTS } from "@/config/sp500-sectors";
 import type { HoldingClass, Position } from "@/lib/portfolio/types";
-import { healthReport, keyTakeaways, overallSummary, type MetricPart } from "./overall";
+import { healthReport, overallSummary, type MetricPart } from "./overall";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const fresh = "2026-12-08T12:00:00.000Z";
@@ -96,21 +96,5 @@ describe("healthReport", () => {
   it("a different target beta is used", () => {
     const r = healthReport({ doc: { ...baseDoc, healthSettings: { targetBeta: 0.7 } }, benchmark: SP500_SECTOR_WEIGHTS, now: NOW });
     expect(r.beta.targetBeta).toBe(0.7);
-  });
-});
-
-describe("keyTakeaways", () => {
-  it("lists the lowest sub-scores across all four metrics, lowest first, at most 3", () => {
-    const r = healthReport({ doc: baseDoc, benchmark: SP500_SECTOR_WEIGHTS, now: NOW });
-    const t = keyTakeaways(r.diversification, r.beta, r.income, r.expense);
-    expect(t.length).toBeLessThanOrEqual(3);
-    expect(t.map((x) => x.score)).toEqual([...t.map((x) => x.score)].sort((a, b) => a - b));
-    const everyScore = [...r.diversification.components.filter((c) => c.score !== null).map((c) => c.score as number), r.beta.score!, r.income.score!, r.expense.score!];
-    expect(t[0].score).toBe(Math.min(...everyScore));
-  });
-  it("a metric or component with no score never appears (no zeros for missing data)", () => {
-    const noFunds = healthReport({ doc: { ...baseDoc, holdings: holdings.slice(0, 4) }, benchmark: SP500_SECTOR_WEIGHTS, now: NOW });
-    const t = keyTakeaways(noFunds.diversification, noFunds.beta, noFunds.income, noFunds.expense, 20);
-    expect(t.some((x) => x.cardId === "expense")).toBe(false);
   });
 });

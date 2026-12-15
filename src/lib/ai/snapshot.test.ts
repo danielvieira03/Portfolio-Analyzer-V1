@@ -192,7 +192,7 @@ describe("buildPortfolioSnapshot", () => {
     expect(a.measured).not.toBe(b.measured);
   });
 
-  it("includes the overall health score, its weights, what was left out and the lowest scores, with the visitor's own thresholds", () => {
+  it("includes the overall health score, its weights, and what was left out, with the visitor's own thresholds", () => {
     const doc = demoDoc("global");
     const snap = buildPortfolioSnapshot(doc)!.portfolioHealth.overall;
     const direct = healthReport({ doc, benchmark: FALLBACK_BENCHMARK.weights, now: new Date() });
@@ -200,7 +200,6 @@ describe("buildPortfolioSnapshot", () => {
     expect(snap.summary).toBe(direct.summary);
     expect(snap.customThresholds).toBe(false);
     expect(snap.metrics.map((m) => m.metric)).toEqual(["Diversification & Concentration", "Equity Beta vs Market", "Income Dependence", "Expense Ratio"]);
-    expect(snap.lowestScores.length).toBeLessThanOrEqual(3);
 
     const mine = { ...doc, healthSettings: { weights: { diversification: 10, beta: 10, income: 10, expense: 70 } } };
     const custom = buildPortfolioSnapshot(mine)!.portfolioHealth.overall;
