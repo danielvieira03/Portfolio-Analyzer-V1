@@ -139,7 +139,12 @@ function ContributorsTable({ result }: { result: BetaResult }) {
 }
 
 /** Vertical bars: the estimated change in the value of the equity holdings for each market move, in dollars, written on the bar. */
-function ScenarioChart({ scenarios, beta, changed }: { scenarios: BetaScenario[]; beta: number; changed: boolean }) {
+/**
+ * `bound` is the largest dollar change the chart can ever show (at the slider's highest beta and the biggest market move). The scale stays
+ * fixed at it, so a bar visibly grows and shrinks as the meter moves instead of the chart re-fitting itself to the biggest bar.
+ */
+function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaScenario[]; beta: number; changed: boolean; bound: number }) {
+  const calm = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const data = scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
   return (
     <div>
@@ -152,11 +157,11 @@ function ScenarioChart({ scenarios, beta, changed }: { scenarios: BetaScenario[]
         </span>
         <span className="ml-auto">Estimated change in the value of your equity holdings{changed ? ` at a beta of ${beta.toFixed(2)}` : ""}</span>
       </div>
-      <div className="h-56">
-        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
+      <div className="h-64">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 256 }}>
           <BarChart data={data} margin={{ top: 24, right: 12, bottom: 8, left: 12 }} barCategoryGap="22%">
             <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickMargin={12} />
-            <YAxis hide domain={[(min: number) => Math.min(min * 1.35, -1), (max: number) => Math.max(max * 1.35, 1)]} />
+            <YAxis hide domain={[-bound, bound]} />
             <ReferenceLine y={0} stroke="var(--muted-foreground)" />
             <Tooltip
               cursor={{ fill: "oklch(1 0 0 / 5%)" }}
@@ -171,7 +176,7 @@ function ScenarioChart({ scenarios, beta, changed }: { scenarios: BetaScenario[]
                 );
               }}
             />
-            <Bar dataKey="equityChangeValue" radius={2} barSize={56} isAnimationActive={false}>
+            <Bar dataKey="equityChangeValue" radius={2} barSize={56} isAnimationActive={!calm} animationDuration={220} animationEasing="ease-out">
               {data.map((r) => (
                 <Cell key={r.marketMovePct} fill={r.marketMovePct >= 0 ? UP : DOWN} />
               ))}
@@ -191,9 +196,8 @@ function ScenarioChart({ scenarios, beta, changed }: { scenarios: BetaScenario[]
 }
 
 /** The "what if my beta were..." slider: starts at the portfolio's real beta, moves to any beta, and "Reset beta" puts it back. */
-function BetaSlider({ original, value, onChange, onReset }: { original: number; value: number; onChange: (v: number) => void; onReset: () => void }) {
+function BetaSlider({ original, value, max, onChange, onReset }: { original: number; value: number; max: number; onChange: (v: number) => void; onReset: () => void }) {
   const min = 0;
-  const max = Math.max(2.5, Math.ceil((original + 0.5) * 10) / 10);
   const changed = Math.abs(value - original) >= 0.005;
   const at = (v: number) => `${((v - min) / (max - min)) * 100}%`;
   return (
@@ -244,13 +248,16 @@ function ScenarioTable({ result }: { result: BetaResult }) {
   const original = result.portfolioBeta ?? 1;
   // null = "at my real beta". Kept here only (not saved), so a reload or a reset is back to the real portfolio.
   const [whatIf, setWhatIf] = useState<number | null>(null);
+  const max = Math.max(2.5, Math.ceil((original + 0.5) * 10) / 10);
+  const biggestMove = Math.max(...result.scenarios.map((s) => Math.abs(s.marketMovePct)), 1);
+  const bound = Math.max(result.coveredValue * max * (biggestMove / 100), 1) * 1.12; // a little headroom for the labels
   const beta = whatIf ?? original;
   const changed = whatIf !== null && Math.abs(whatIf - original) >= 0.005;
   const scenarios = changed ? scenariosFor(beta, result.coveredValue, result.scenarios.map((s) => s.marketMovePct)) : result.scenarios;
   return (
     <div className="space-y-3">
-      <BetaSlider original={original} value={beta} onChange={setWhatIf} onReset={() => setWhatIf(null)} />
-      <ScenarioChart scenarios={scenarios} beta={beta} changed={changed} />
+      <BetaSlider original={original} value={beta} max={max} onChange={setWhatIf} onReset={() => setWhatIf(null)} />
+      <ScenarioChart scenarios={scenarios} beta={beta} changed={changed} bound={bound} />
       <table className="w-full text-[12px]">
         <thead>
           <tr className="text-left text-muted-foreground">
