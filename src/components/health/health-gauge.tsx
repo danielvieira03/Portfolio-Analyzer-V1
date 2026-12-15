@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { GAUGE_TICKS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
-import { arcPath, clampScore, needleDegrees, pointOnArc, zones } from "@/lib/health/gauge";
+import { arcPath, clampScore, needleDegrees, pointOnArc } from "@/lib/health/gauge";
 import { roundScore, statusFor } from "@/lib/health/scoring";
 import { cn } from "@/lib/utils";
 import { TEXT_CLASS } from "./status";
@@ -16,7 +16,7 @@ const ZONE_VAR = { bad: "var(--status-bad)", watch: "var(--status-watch)", good:
 
 /**
  * The Health Score speedometer: a 180-degree arc with the flat side down, a needle that sweeps from the far left (0) to the
- * far right (100), three zones taken from the status thresholds, ticks at 0/25/50/75/100, and the score with its label
+ * far right (100), an amber fill that grows up to the needle (like something loading), ticks at 0/25/50/75/100, and the score with its label
  * just under the pivot. The needle starts at 0 and glides to the score once the page has loaded.
  */
 export function HealthGauge({ score }: { score: number }) {
@@ -32,16 +32,18 @@ export function HealthGauge({ score }: { score: number }) {
   return (
     <div className="mx-auto w-full max-w-[340px]">
       <svg viewBox="0 0 260 160" role="img" aria-label={`Health score ${roundScore(value)} out of 100: ${STATUS_LABEL[status]}`} className="block w-full">
-        {/* The three coloured zones, all at full strength: the needle and the score show where the portfolio is. */}
-        {zones(STATUS_THRESHOLDS).map((z) => (
-          <path
-            key={z.status}
-            d={arcPath(z.from, z.to, CENTER, RADIUS)}
-            fill="none"
-            stroke={ZONE_VAR[z.status]}
-            strokeWidth={BAND}
-          />
-        ))}
+        {/* A progress-style dial: a dim track, and an amber fill that grows from 0 up to the needle (same animation as the needle). */}
+        <path d={arcPath(0, 100, CENTER, RADIUS)} fill="none" stroke="var(--foreground)" strokeOpacity={0.1} strokeWidth={BAND} />
+        <path
+          d={arcPath(0, 100, CENTER, RADIUS)}
+          pathLength={100}
+          fill="none"
+          stroke={ZONE_VAR[status]}
+          strokeWidth={BAND}
+          strokeDasharray={`${clampScore(shown)} 100`}
+          className="motion-reduce:transition-none"
+          style={{ transition: "stroke-dasharray 1.3s cubic-bezier(0.22, 1, 0.36, 1)" }}
+        />
 
         {/* Ticks and labels at 0, 25, 50, 75, 100 */}
         {GAUGE_TICKS.map((t) => {
