@@ -103,7 +103,6 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
   // Starts as the result's own order: biggest dollar fee first. Clicking a heading sorts by it (highest first, then flips).
   const [sort, setSort] = useState<{ key: FundSortKey; dir: SortDirection }>({ key: "fee", dir: "desc" });
   const sorted = sortFunds(r.funds, sort.key, sort.dir);
-  const costliest = r.funds.filter((f) => f.costliest);
   const choose = (key: FundSortKey) => setSort((prev) => (prev.key === key ? { key, dir: prev.dir === "desc" ? "asc" : "desc" } : { key, dir: firstDirection(key) }));
 
   const heading = (key: FundSortKey, label: string, align: "left" | "right") => {
@@ -128,10 +127,9 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
   };
   const row = (f: FundFee) => (
     <>
-      <tr className={cn("border-t", f.costliest && "bg-primary/5")}>
+      <tr className="border-t">
         <td className="py-1.5 pl-2">
           <span className="font-mono font-medium">{f.ticker}</span> <span className="text-muted-foreground">{f.name}</span>
-          {f.costliest && <span className="ml-2 rounded-sm border border-primary/50 px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-primary">costliest</span>}
           {f.kind === "alternative" && <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">alternative</span>}
         </td>
         <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(f.value)}</td>
@@ -181,9 +179,7 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
         {sort.key === "fee" && sort.dir === "desc"
           ? "Sorted by annual fee in dollars, highest first (not by each fund’s own expense ratio): annual fee = market value × expense ratio. "
           : "Click a column heading to sort by it, and again to flip the order. Annual fee = market value × expense ratio. "}
-        The {costliest.length} costliest funds in dollars are tagged
-        {costliest.length > 0 && ` (${costliest.map((f) => f.ticker).join(", ")}, together ${formatPercent(costliest.reduce((t, f) => t + f.shareOfFees, 0), 0)} of your fees)`}, whatever the sort; a big cheap fund can cost more
-        in dollars than a small expensive one. Expense ratios are the provider’s, refreshed about weekly, unless you typed one in.
+        A big cheap fund can cost more in dollars than a small expensive one. Expense ratios are the provider’s, refreshed about weekly, unless you typed one in.
       </p>
     </div>
   );
