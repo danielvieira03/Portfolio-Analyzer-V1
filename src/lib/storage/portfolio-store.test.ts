@@ -161,3 +161,37 @@ describe("createPortfolioStore", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("saving keeps fields this version does not know about", () => {
+  it("an older tab saving a change does not wipe fields a newer version saved", () => {
+    const s = fakeStorage();
+    const store = createPortfolioStore(s);
+    store.replace(demoDoc("global"));
+    // A newer version of the app saved an extra field in the same browser.
+    const saved = JSON.parse(s.data.get(STORAGE_KEY)!);
+    saved.somethingNew = { keep: "me" };
+    s.data.set(STORAGE_KEY, JSON.stringify(saved));
+    // This (older) tab makes an ordinary change and saves.
+    store.update((doc) => addHolding(doc, holding).doc);
+    const after = JSON.parse(s.data.get(STORAGE_KEY)!);
+    expect(after.somethingNew).toEqual({ keep: "me" });
+    expect(after.holdings.length).toBe(globalCount + 1);
+  });
+
+  it("fields this version knows are still replaced by its own values, and an empty save changes nothing else", () => {
+    const s = fakeStorage();
+    const store = createPortfolioStore(s);
+    store.replace(demoDoc("global"));
+    store.update((doc) => removeHolding(doc, doc.holdings[0].id));
+    expect(JSON.parse(s.data.get(STORAGE_KEY)!).holdings).toHaveLength(globalCount - 1);
+  });
+
+  it("a saved copy from a different version is not merged in", () => {
+    const s = fakeStorage();
+    const store = createPortfolioStore(s);
+    store.replace(demoDoc("global"));
+    s.data.set(STORAGE_KEY, JSON.stringify({ version: 999, leftover: true }));
+    store.update((doc) => addHolding(doc, holding).doc);
+    expect(JSON.parse(s.data.get(STORAGE_KEY)!).leftover).toBeUndefined();
+  });
+});

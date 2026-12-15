@@ -43,7 +43,7 @@ export const DIVERSIFICATION = {
   /** B. Weight of the single biggest individual stock (percent). */
   largestStock: [{ x: 5, score: 100 }, { x: 25, score: 0 }] satisfies Anchor[],
   /** C. The single largest sector overweight vs the S&P 500, in percentage points, on the equity sleeve only. Underweights are not penalised. */
-  sectorOverweight: [{ x: 5, score: 100 }, { x: 25, score: 0 }] satisfies Anchor[],
+  sectorOverweight: [{ x: 3, score: 100 }, { x: 25, score: 0 }] satisfies Anchor[],
   /** D. Effective number of stocks = 1 / sum(weight^2) within the stock sleeve. */
   breadth: [{ x: 3, score: 0 }, { x: 15, score: 100 }] satisfies Anchor[],
   /** D only applies when individual stocks are more than this share of portfolio value. */

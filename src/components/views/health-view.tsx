@@ -5,6 +5,8 @@ import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { betaRows } from "@/components/health/beta-card";
 import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
+import { EditThresholdsDialog } from "@/components/health/edit-thresholds-dialog";
+import { MethodologyPanel } from "@/components/health/methodology-panel";
 import { DiversificationCoverage, diversificationRows } from "@/components/health/diversification-card";
 import { expenseRows } from "@/components/health/expense-card";
 import { HealthGauge } from "@/components/health/health-gauge";
@@ -18,16 +20,13 @@ import { useBenchmark } from "@/components/providers/use-benchmark";
 import { usePortfolio } from "@/components/providers/use-portfolio";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { BETA, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
-import { equityBeta } from "@/lib/health/beta";
-import { diversification } from "@/lib/health/diversification";
-import { expenseRatio } from "@/lib/health/expense";
-import { incomeDependence } from "@/lib/health/income-concentration";
-import { roundScore, statusFor, weightedAverage } from "@/lib/health/scoring";
+import { STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { healthReport } from "@/lib/health/overall";
+import { roundScore, statusFor } from "@/lib/health/scoring";
 import { setExpenseOverrideInPortfolio, setTargetBetaInPortfolio } from "@/lib/storage/browser";
 
-// All four metrics are calculated from the visitor's portfolio by pure functions in `lib/health/` (Steps 1-4). The overall score below is
-// the weighted average of the metrics that have a score; the summary, key takeaways and editable settings come in Step 5.
+// All four metrics, the overall score, the summary and the summary come from `healthReport` in `lib/health/overall.ts` (pure, tested, no AI),
+// run with the visitor's own thresholds (`healthSettings`, edited in the "Edit thresholds" dialog).
 const CARD_IDS = ["diversification", "beta", "income", "expense"];
 
 /** What one metric card needs. */
@@ -50,7 +49,7 @@ export function HealthView() {
   const cards = useOpenCards(CARD_IDS);
 
   if (!state) return <HealthSkeleton />;
-  const { holdings, cash, etfBreakdowns, betas, expenseRatios, expenseOverrides, healthSettings, isDemoData } = state.doc;
+  const { holdings, isDemoData } = state.doc;
   const subtitle = "How balanced, costly and income-dependent your portfolio is";
 
   if (holdings.length === 0) {
@@ -62,15 +61,8 @@ export function HealthView() {
     );
   }
 
-  // Step 1: Diversification & Concentration.
-  const div = diversification({ positions: holdings, cash, etfBreakdowns, benchmark: benchmark.weights });
-  // Step 2: Equity Beta, scored against the visitor's target beta.
-  const target = healthSettings.targetBeta ?? BETA.defaultTarget;
-  const beta = equityBeta({ positions: holdings, betas, target, now: new Date() });
-  // Step 3: Expense Ratio (fund-level costs, in dollars first).
-  const expense = expenseRatio({ positions: holdings, cash, expenseRatios, expenseOverrides });
-  // Step 4: Income Dependence (reuses the Income tab's numbers).
-  const income = incomeDependence({ positions: holdings, cash });
+  const report = healthReport({ doc: state.doc, benchmark: benchmark.weights, now: new Date() });
+  const { settings, diversification: div, beta, income, expense } = report;
 
   const models: CardModel[] = [
     {
@@ -80,7 +72,7 @@ export function HealthView() {
       headline: { value: div.headlineValue, unit: div.headlineUnit },
       score: div.score,
       summary: div.summary,
-      rows: diversificationRows(div, benchmark.asOf),
+      rows: diversificationRows(div, benchmark.asOf, settings.diversification),
       footer: <DiversificationCoverage result={div} />,
     },
     {
@@ -90,7 +82,7 @@ export function HealthView() {
       headline: { value: beta.headlineValue, unit: beta.headlineUnit },
       score: beta.score,
       summary: beta.summary,
-      rows: betaRows(beta, setTargetBetaInPortfolio),
+      rows: betaRows(beta, setTargetBetaInPortfolio, settings.beta),
       footer:
         beta.availability === "ok" || beta.availability === "insufficient" ? (
           <p>
@@ -107,7 +99,7 @@ export function HealthView() {
       score: income.score,
       summary: income.summary,
       flag: income.flagLabel,
-      rows: incomeRows(income),
+      rows: incomeRows(income, settings.income),
       footer:
         income.unavailable.length > 0 ? (
           <p>No dividend data yet for: {income.unavailable.map((u) => u.ticker).join(", ")} (left out of your income, never guessed).</p>
@@ -120,7 +112,7 @@ export function HealthView() {
       headline: { value: expense.headlineValue, unit: expense.headlineUnit },
       score: expense.score,
       summary: expense.summary,
-      rows: expenseRows(expense, setExpenseOverrideInPortfolio),
+      rows: expenseRows(expense, setExpenseOverrideInPortfolio, settings.expense),
       footer:
         expense.availability === "not_applicable" ? undefined : (
           <p>
@@ -135,10 +127,8 @@ export function HealthView() {
   const stateOf = (m: CardModel) =>
     m.score !== null ? statusFor(m.score, STATUS_THRESHOLDS) : availability[m.id] === "not_applicable" ? ("na" as const) : ("insufficient" as const);
 
-  // The overall score: the weighted average of the metrics that have a score. A metric with no score (not applicable, or too little data)
-  // is left out and the other weights are re-normalised, never counted as 0 or 100.
-  const weightOf = (id: string) => METRIC_WEIGHTS[id as keyof typeof METRIC_WEIGHTS] ?? 0;
-  const overall = weightedAverage(models.map((m) => ({ id: m.id, score: m.score, weight: weightOf(m.id) }))).score ?? 0;
+  // The overall score and its rating come from the report (weighted average of the metrics that have a score).
+  const overall = report.overall ?? 0;
   const status = statusFor(overall, STATUS_THRESHOLDS);
   const boardRows: ScoreboardRow[] = models.map((m) => ({ id: m.id, label: m.title, score: m.score, state: stateOf(m) }));
 
@@ -171,19 +161,32 @@ export function HealthView() {
       />
 
       <section className="panel" aria-label="Overall health score">
-        <header className="flex items-center justify-between gap-3 border-b px-3 py-2">
+        <header className="flex items-center justify-between gap-3 border-b px-3 py-1.5">
           <h2 className="label-caps">Health Score</h2>
-          <span className="label-caps">Preview · summary and settings come next</span>
+          <div className="flex items-center gap-3">
+            {settings.customised && <span className="label-caps text-primary">Custom thresholds</span>}
+            <EditThresholdsDialog settings={settings} />
+          </div>
         </header>
         <div className="grid gap-6 p-3 md:grid-cols-[340px_1fr] md:items-center">
           <HealthGauge score={overall} />
           <div className="space-y-3">
-            <p className="text-base font-semibold leading-snug">
-              <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(overall)} out of 100
-            </p>
+            <div>
+              <p className="text-base font-semibold leading-snug">
+                {report.overall === null ? (
+                  <span className="text-muted-foreground">Not enough data to score yet</span>
+                ) : (
+                  <>
+                    <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(overall)} out of 100
+                  </>
+                )}
+              </p>
+              <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{report.summary}</p>
+            </div>
             <Scoreboard rows={boardRows} onSelect={selectCard} />
             <p className="text-[12px] leading-snug text-muted-foreground">
-              The overall score is the weighted average of the metrics that have a score (a metric that does not apply, or has too little data, is left out). Click a row to jump to its card.
+              A weighted average of the metrics that have a score. Click a row to jump to its card.
+              {report.leftOut.length > 0 && ` Left out for now: ${report.leftOut.map((l) => l.title).join(", ")} (no score, so the other weights are scaled up).`}
             </p>
           </div>
         </div>
@@ -208,6 +211,8 @@ export function HealthView() {
           </MetricCard>
         ))}
       </div>
+
+      <MethodologyPanel settings={settings} />
 
       <p className="text-[11px] text-muted-foreground">Scores are educational and are not investment advice.</p>
     </div>

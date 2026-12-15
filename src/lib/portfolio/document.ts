@@ -62,7 +62,29 @@ const expenseOverridesSchema = z
   .refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
 
 // The visitor's Portfolio Health settings. Every field is optional, so an older save (or a backup) with none loads as "all defaults".
-const healthSettingsSchema = z.object({ targetBeta: z.number().finite().min(0).max(3).optional() });
+// Each field is checked on its own, so one damaged field is dropped (back to the default) without losing the others.
+const anchorList = z.array(z.object({ x: z.number().finite(), score: z.number().finite().min(0).max(100) })).min(2).max(8);
+const fraction = z.number().finite().min(0).max(1);
+const healthSettingsSchema = z.object({
+  targetBeta: z.number().finite().min(0).max(3).optional().catch(undefined),
+  weights: z
+    .object({ diversification: z.number().finite().min(0).max(100), beta: z.number().finite().min(0).max(100), income: z.number().finite().min(0).max(100), expense: z.number().finite().min(0).max(100) })
+    .optional()
+    .catch(undefined),
+  anchors: z
+    .object({
+      top5Stocks: anchorList.optional().catch(undefined),
+      largestStock: anchorList.optional().catch(undefined),
+      sectorOverweight: anchorList.optional().catch(undefined),
+      breadth: anchorList.optional().catch(undefined),
+      beta: anchorList.optional().catch(undefined),
+      income: anchorList.optional().catch(undefined),
+      expense: anchorList.optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  coverage: z.object({ sector: fraction.optional().catch(undefined), beta: fraction.optional().catch(undefined), expense: fraction.optional().catch(undefined) }).optional().catch(undefined),
+});
 
 const storedHolding = z.object({
   id: z.string().min(1),

@@ -53,10 +53,27 @@ export function createPortfolioStore(storage: StorageLike | null): PortfolioStor
   const listeners = new Set<() => void>();
   let status: StoreStatus = "ok";
 
+  // Saving must never wipe fields this copy of the app does not know about. A tab that was opened before an update (or a newer
+  // version of the app) may have saved fields this code has never heard of; reading the saved text with the schema drops them, so
+  // writing the result back would delete them. So before writing, any top-level field that is saved but missing from `doc` is carried over.
+  const withUnknownFields = (doc: PortfolioDoc): PortfolioDoc => {
+    if (!storage) return doc;
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      if (!raw) return doc;
+      const saved: unknown = JSON.parse(raw);
+      if (!saved || typeof saved !== "object" || Array.isArray(saved) || (saved as { version?: unknown }).version !== doc.version) return doc;
+      const extra = Object.entries(saved).filter(([key]) => !(key in doc));
+      return extra.length === 0 ? doc : ({ ...doc, ...Object.fromEntries(extra) } as PortfolioDoc);
+    } catch {
+      return doc;
+    }
+  };
+
   const write = (doc: PortfolioDoc) => {
     if (memoryOnly || !storage) return;
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(doc));
+      storage.setItem(STORAGE_KEY, JSON.stringify(withUnknownFields(doc)));
     } catch {
       memoryOnly = true; // quota or blocked: keep working in memory
     }

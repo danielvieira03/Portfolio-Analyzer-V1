@@ -253,6 +253,11 @@ function mergeBetas(doc: PortfolioDoc, found: Map<string, PricePlan["found"][num
   return next;
 }
 
+/** Replace the visitor's Portfolio Health settings (the "Edit thresholds" dialog; `{}` = back to the defaults). Not an edit: it never changes whether the portfolio counts as demo data. */
+export function setHealthSettings(doc: PortfolioDoc, next: HealthSettings): PortfolioDoc {
+  return JSON.stringify(doc.healthSettings) === JSON.stringify(next) ? doc : { ...doc, healthSettings: next };
+}
+
 /** Save the visitor's target beta (Portfolio Health). Out-of-range or non-numeric values change nothing. Not an edit: it never changes whether the portfolio counts as demo data. */
 export function setTargetBeta(doc: PortfolioDoc, value: number): PortfolioDoc {
   const { min, max } = BETA.targetRange;

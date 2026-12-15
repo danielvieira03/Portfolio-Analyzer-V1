@@ -3,6 +3,7 @@ import { equityBeta } from "@/lib/health/beta";
 import { expenseRatio } from "@/lib/health/expense";
 import { incomeDependence } from "@/lib/health/income-concentration";
 import { diversification } from "@/lib/health/diversification";
+import { healthReport } from "@/lib/health/overall";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
 import { portfolioIncome } from "@/lib/portfolio/income";
@@ -189,6 +190,27 @@ describe("buildPortfolioSnapshot", () => {
     const heavyFinancials = { asOf: "2030-01-02", weights: { ...FALLBACK_BENCHMARK.weights, Financials: 49, "Health Care": 1, "Information Technology": 1 } };
     const b = buildPortfolioSnapshot(doc, heavyFinancials)!.portfolioHealth.diversification.components.find((c) => c.component.startsWith("Sector"))!;
     expect(a.measured).not.toBe(b.measured);
+  });
+
+  it("includes the overall health score, its weights, and what was left out, with the visitor's own thresholds", () => {
+    const doc = demoDoc("global");
+    const snap = buildPortfolioSnapshot(doc)!.portfolioHealth.overall;
+    const direct = healthReport({ doc, benchmark: FALLBACK_BENCHMARK.weights, now: new Date() });
+    expect(snap.scoreOutOf100).toBe(Math.round(direct.overall!));
+    expect(snap.summary).toBe(direct.summary);
+    expect(snap.customThresholds).toBe(false);
+    expect(snap.metrics.map((m) => m.metric)).toEqual(["Diversification & Concentration", "Equity Beta vs Market", "Income Dependence", "Expense Ratio"]);
+
+    const mine = { ...doc, healthSettings: { weights: { diversification: 10, beta: 10, income: 10, expense: 70 } } };
+    const custom = buildPortfolioSnapshot(mine)!.portfolioHealth.overall;
+    expect(custom.customThresholds).toBe(true);
+    expect(custom.metrics.find((m) => m.metric === "Expense Ratio")!.configuredWeightPct).toBe(70);
+  });
+
+  it("lists a metric that has no score under 'left out' (never as 0)", () => {
+    const snap = buildPortfolioSnapshot(docWith([stock(1), stock(2)]))!.portfolioHealth.overall;
+    expect(snap.leftOut.map((l) => l.metric)).toContain("Expense Ratio"); // no funds held
+    expect(snap.metrics.find((m) => m.metric === "Expense Ratio")).toMatchObject({ scoreOutOf100: null, effectiveWeightPct: 0 });
   });
 
   it("flags a demo portfolio", () => {

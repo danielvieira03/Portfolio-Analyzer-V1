@@ -1,9 +1,10 @@
 "use client";
 
-import { DEFAULT_INCOME_SETTINGS, type IncomeDependenceResult, type PayerRow } from "@/lib/health/income-concentration";
+import { DEFAULT_INCOME_SETTINGS, type IncomeSettings, type IncomeDependenceResult, type PayerRow } from "@/lib/health/income-concentration";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import type { ComponentRow } from "./component-scores";
 import { HowCalculated } from "./how-calculated";
+import { ShareTube } from "./share-tube";
 
 const pct1 = (n: number) => `${n.toFixed(1)}%`;
 
@@ -67,10 +68,31 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
   );
 }
 
+/** The income tube: the whole annual income, with the top payers filling the share they provide (see `ShareTube`). */
+function IncomeTube({ r }: { r: IncomeDependenceResult }) {
+  const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
+  return (
+    <div className="mt-3 space-y-1">
+      <ShareTube
+        segments={r.topPayers.map((p) => ({ key: `${p.category}:${p.ticker}`, label: p.ticker, share: p.shareOfIncome, tip: { symbol: p.ticker, name: p.name, valueLabel: "Annual income", value: formatCurrency(p.annual) } }))}
+        filledLabel={<span className="font-mono font-semibold tabular-nums">{formatCurrency(together)}</span>}
+        totalLabel={
+          <>
+            <span className="font-mono font-semibold tabular-nums">{formatCurrency(r.totalAnnual)}</span> <span className="text-muted-foreground">total annual income</span>
+          </>
+        }
+        otherLabel="Other income"
+      />
+      <p className="pt-1 text-[12px] leading-snug text-muted-foreground">
+        The tube is your whole annual income. The filled part is your top {r.topPayers.length} ({formatPercent(r.totalAnnual > 0 ? together / r.totalAnnual : 0, 1)}), and each divider marks where one holding ends and the next begins.
+      </p>
+    </div>
+  );
+}
+
 /** The row of the Income Dependence card: the scored top-3 share, with the top 3 payers inside. */
-export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
+export function incomeRows(r: IncomeDependenceResult, settings: IncomeSettings = DEFAULT_INCOME_SETTINGS): ComponentRow[] {
   const ok = r.availability === "ok";
-  const settings = DEFAULT_INCOME_SETTINGS;
   const n = settings.topN;
   const state = ok ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
   const names = joinNames(r.topPayers.map((p) => p.ticker));
@@ -103,6 +125,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
             <div>
               <SubHeading>Your top {n} income-paying {r.topPayers.length === 1 ? "holding" : "holdings"}</SubHeading>
               <TopPayersTable r={r} />
+              {r.totalAnnual > 0 && <IncomeTube r={r} />}
             </div>
           )}
 

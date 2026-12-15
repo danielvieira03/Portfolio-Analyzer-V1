@@ -106,16 +106,27 @@ describe("A. top-5 individual stocks and B. largest single stock (share of TOTAL
 });
 
 describe("C. largest sector overweight vs the S&P 500 (equity sleeve only)", () => {
-  it("worked example: IT 40%, Financials 30%, Health Care 30% vs S&P 30 / 15 / 10 -> +10, +15, +20; the largest, 20 points, scores 100 - (20-5)/20 x 100 = 25", () => {
+  it("worked example: IT 40%, Financials 30%, Health Care 30% vs S&P 30 / 15 / 10 -> +10, +15, +20; the largest, 20 points, scores 100 - (20-3)/22 x 100 = 22.7", () => {
     const r = run([stock("A", 400, "Information Technology"), stock("B", 300, "Financials"), stock("C", 300, "Health Care")]);
     expect(r.sector.coverage).toBe(1);
     expect(comp(r, "sectorOverweight").value).toBeCloseTo(20, 10);
-    expect(comp(r, "sectorOverweight").score).toBeCloseTo(25, 10);
+    expect(comp(r, "sectorOverweight").score).toBeCloseTo(22.7272727, 5); // 100 x (25 - 20) / (25 - 3)
     expect(r.sector.largest).toEqual({ sector: "Health Care", pts: expect.closeTo(20, 10) });
     const health = r.sector.rows.find((x) => x.sector === "Health Care")!;
     expect(health.portfolioPct).toBeCloseTo(30, 10);
     expect(health.benchmarkPct).toBe(10);
     expect(health.differencePts).toBeCloseTo(20, 10);
+  });
+
+  it("anchors: 3 points or less over the S&P 500 scores 100; 25 points or more scores 0; in between is a straight line", () => {
+    // A portfolio that matches the S&P 500 sector by sector, then `pts` percentage points moved from Information Technology into Energy.
+    const withOverweight = (pts: number) =>
+      run(
+        (Object.entries(BENCH) as [Sector, number][]).map(([sector, w], i) => stock(`S${i}`, w + (sector === "Energy" ? pts : sector === "Information Technology" ? -pts : 0), sector)),
+      );
+    expect(comp(withOverweight(3), "sectorOverweight").score).toBeCloseTo(100, 8);
+    expect(comp(withOverweight(2), "sectorOverweight").score).toBe(100);
+    expect(comp(withOverweight(14), "sectorOverweight").score).toBeCloseTo(50, 6); // halfway from 3 to 25
   });
 
   it("looks THROUGH funds: a fund that is 100% Health Care adds to Health Care, and bond funds and cash are not part of the equity sleeve", () => {
@@ -193,13 +204,13 @@ describe("D. breadth (effective number of stocks, only when stocks are more than
 });
 
 describe("the whole score", () => {
-  it("averages the applicable components equally: A 0, B 0, C 25, D 0 -> 6.25", () => {
+  it("averages the applicable components equally: A 0, B 0, C 22.7, D 0 -> 5.68", () => {
     const r = run([stock("A", 400, "Information Technology"), stock("B", 300, "Financials"), stock("C", 300, "Health Care")]);
     expect(comp(r, "top5Stocks").score).toBe(0); // 100% in 3 stocks
     expect(comp(r, "largestStock").score).toBe(0); // 40%
     expect(comp(r, "breadth").value).toBeCloseTo(1 / (0.16 + 0.09 + 0.09), 10); // 2.94 effective stocks
     expect(comp(r, "breadth").score).toBe(0);
-    expect(r.score).toBeCloseTo(6.25, 10);
+    expect(r.score).toBeCloseTo(22.7272727 / 4, 5);
     expect(r.status).toBe("bad");
     expect(r.availability).toBe("ok");
     expect(r.usedWeights.map((w) => w.weight)).toEqual([25, 25, 25, 25]);

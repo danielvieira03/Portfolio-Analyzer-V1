@@ -5,7 +5,7 @@ import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EXPENSE } from "@/config/health";
-import { DEFAULT_EXPENSE_SETTINGS, firstDirection, sortFunds, type ExpenseResult, type FundFee, type FundSortKey, type SortDirection } from "@/lib/health/expense";
+import { DEFAULT_EXPENSE_SETTINGS, type ExpenseSettings, firstDirection, sortFunds, type ExpenseResult, type FundFee, type FundSortKey, type SortDirection } from "@/lib/health/expense";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
@@ -183,9 +183,8 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
 }
 
 /** The Expense Ratio card has ONE row: the scored fund-level ratio, with what you pay in each fund (biggest dollar fee first) inside it. */
-export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: number | null) => void): ComponentRow[] {
+export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: number | null) => void, settings: ExpenseSettings = DEFAULT_EXPENSE_SETTINGS): ComponentRow[] {
   const ok = r.availability === "ok";
-  const settings = DEFAULT_EXPENSE_SETTINGS;
   const state = r.availability === "ok" ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
 
   const rows: ComponentRow[] = [

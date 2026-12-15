@@ -15,6 +15,11 @@ export function HealthSkeleton() {
           <div className={`${bar} h-3 w-5/6`} />
         </div>
       </div>
+      <div className="panel space-y-2 p-4">
+        <div className={`${bar} h-3 w-1/5`} />
+        <div className={`${bar} h-5 w-full`} />
+        <div className={`${bar} h-5 w-full`} />
+      </div>
       <div className="space-y-3">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="panel flex items-start justify-between gap-6 p-4">
