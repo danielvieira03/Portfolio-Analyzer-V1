@@ -52,18 +52,22 @@ export function MetricCard({
 
   return (
     <section id={`health-${id}`} className="panel flex scroll-mt-28 flex-col" aria-labelledby={titleId}>
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      {/* The same labelled-panel strip the other tabs use: uppercase title on the left, a note on the right, a divider below. */}
+      <header className="flex items-center justify-between gap-3 border-b px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <h2 id={titleId} className="label-caps">{title}</h2>
+          <Tooltip>
+            <TooltipTrigger aria-label={`About ${title}`} className="rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <Info className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64">{info}</TooltipContent>
+          </Tooltip>
+        </div>
+        {preview && <span className="label-caps">Preview · placeholder numbers</span>}
+      </header>
+
+      <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-center gap-1.5">
-            <h2 id={titleId} className="label-caps">{title}</h2>
-            {preview && <span className="rounded-sm border px-1.5 py-px text-[10px] font-medium uppercase tracking-[0.09em] text-muted-foreground">Preview</span>}
-            <Tooltip>
-              <TooltipTrigger aria-label={`About ${title}`} className="rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                <Info className="size-3.5" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64">{info}</TooltipContent>
-            </Tooltip>
-          </div>
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <Num className="text-xl font-semibold leading-none lg:text-2xl">{headline.value}</Num>
             {headline.unit && <span className="text-[13px] text-muted-foreground">{headline.unit}</span>}
@@ -89,7 +93,7 @@ export function MetricCard({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="space-y-5 border-t px-4 py-4">{children}</div>
+          <div className="space-y-4 border-t p-3">{children}</div>
         </div>
       </div>
     </section>

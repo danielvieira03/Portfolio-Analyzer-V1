@@ -186,20 +186,23 @@ export function HealthView() {
         }
       />
 
-      <section className="panel grid gap-6 p-4 md:grid-cols-[340px_1fr] md:items-center" aria-label="Overall health score">
-        <HealthGauge score={overall} />
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <h2 className="label-caps">Health Score</h2>
+      <section className="panel" aria-label="Overall health score">
+        <header className="flex items-center justify-between gap-3 border-b px-3 py-2">
+          <h2 className="label-caps">Health Score</h2>
+          <span className="label-caps">Preview · mixes real and placeholder scores</span>
+        </header>
+        <div className="grid gap-6 p-3 md:grid-cols-[340px_1fr] md:items-center">
+          <HealthGauge score={overall} />
+          <div className="space-y-3">
             <p className="text-base font-semibold leading-snug">
               <span className={TEXT_CLASS[status]}>{STATUS_LABEL[status]}</span> — {roundScore(overall)} out of 100
             </p>
+            <Scoreboard rows={boardRows} onSelect={selectCard} />
+            <p className="text-[12px] leading-snug text-muted-foreground">
+              Diversification is now calculated from your portfolio; the cards marked Preview still show placeholder numbers
+              until their steps are built, so this overall score is a preview too. Click a row to jump to its card.
+            </p>
           </div>
-          <Scoreboard rows={boardRows} onSelect={selectCard} />
-          <p className="text-[12px] leading-snug text-muted-foreground">
-            Preview only. Diversification is now calculated from your portfolio; the cards marked Preview still show placeholder numbers
-            until their steps are built, so this overall score is a preview too. Click a row to jump to its card.
-          </p>
         </div>
       </section>
 
