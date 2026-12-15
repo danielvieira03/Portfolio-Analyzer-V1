@@ -350,7 +350,7 @@ export function betaRows(r: BetaResult, onTargetChange: (value: number) => void)
       },
       {
         id: "scenarios",
-        label: "If the market moves, equity holdings only (for information)",
+        label: "If the market moves, how much does your equity value change?",
         valueText: "-20% to +20%",
         score: null,
         state: "info",
