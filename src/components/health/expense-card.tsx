@@ -240,8 +240,10 @@ export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: 
               {r.manualCount > 0 && ` ${r.manualCount} ${r.manualCount === 1 ? "value was" : "values were"} typed in by you.`} These are fund-level costs only: advisory fees, commissions and trading costs are not included.
             </p>
           )}
-
-          <HowCalculated
+        </div>
+      ),
+      calculation: (
+        <HowCalculated
             name="Fund expense ratio"
             inputLabel="Fund-level expense ratio (annual fee ÷ fund value)"
             inputValue={ok ? r.fundSleevePct : null}
@@ -250,7 +252,6 @@ export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: 
             anchorUnit="Expense ratio (% a year)"
             explanation="The average yearly fee of your fund holdings, weighted by how much you hold in each. It is measured on funds only, so holding stocks never makes your fund costs look cheaper."
           />
-        </div>
       ),
     },
   ];

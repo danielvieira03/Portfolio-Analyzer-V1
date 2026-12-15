@@ -323,7 +323,10 @@ export function betaRows(r: BetaResult, onTargetChange: (value: number) => void)
           <p className="text-[12px] leading-snug text-muted-foreground">
             Betas are the market data provider’s own for each stock and fund (it does not say what period they cover), saved in this browser and refreshed about weekly. Nothing is calculated from price history here.
           </p>
-          <HowCalculated
+        </div>
+      ),
+      calculation: (
+        <HowCalculated
             name="Distance from target beta"
             inputLabel="Distance |portfolio beta − target|"
             inputValue={ok ? r.deviation : null}
@@ -332,7 +335,6 @@ export function betaRows(r: BetaResult, onTargetChange: (value: number) => void)
             anchorUnit="|Beta − target|"
             explanation="The gap between your equity beta and your target beta. Being below or above the target by the same amount scores the same, so a low beta is not rewarded on its own."
           />
-        </div>
       ),
     },
   ];

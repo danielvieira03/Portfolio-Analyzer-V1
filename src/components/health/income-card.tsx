@@ -111,8 +111,10 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
               No dividend data yet for {r.unavailable.map((u) => u.ticker).join(", ")}: they are left out of your income and never guessed. This fills in at the next price refresh.
             </p>
           )}
-
-          <HowCalculated
+        </div>
+      ),
+      calculation: (
+        <HowCalculated
             name={`Top-${n} income share`}
             inputLabel={`Top-${n} holdings, share of annual income`}
             inputValue={ok ? r.topSharePct : null}
@@ -121,7 +123,6 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
             anchorUnit={`Top-${n} share of income (%)`}
             explanation={`The share of your annual income that comes from your ${n} biggest income-paying holdings. It is only scored with at least ${settings.minPayersToScore} income-paying holdings, because with fewer the share would always be 100%.`}
           />
-        </div>
       ),
     },
   ];

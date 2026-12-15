@@ -204,7 +204,7 @@ export function HealthView() {
             open={cards.isOpen(m.id)}
             onToggle={() => cards.toggle(m.id)}
           >
-            <ComponentScores rows={m.rows} footer={m.footer} />
+            <ComponentScores cardName={m.title} rows={m.rows} footer={m.footer} />
           </MetricCard>
         ))}
       </div>

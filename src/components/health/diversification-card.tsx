@@ -165,9 +165,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           </div>
           {unavailable(a)}
-          {workingsFor(a, s.top5Stocks, "Top-5 stocks (% of portfolio)", "The combined share of the portfolio held in the five biggest individual stocks.")}
         </div>
       ),
+      calculation: workingsFor(a, s.top5Stocks, "Top-5 stocks (% of portfolio)", "The combined share of the portfolio held in the five biggest individual stocks."),
     },
     {
       id: b.id,
@@ -184,9 +184,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           )}
           {unavailable(b)}
-          {workingsFor(b, s.largestStock, "Largest stock (% of portfolio)", "The share of the portfolio held in the single biggest individual stock.")}
         </div>
       ),
+      calculation: workingsFor(b, s.largestStock, "Largest stock (% of portfolio)", "The share of the portfolio held in the single biggest individual stock."),
     },
     {
       id: c.id,
@@ -213,9 +213,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             </p>
           )}
           {unavailable(c)}
-          {workingsFor(c, s.sectorOverweight, "Overweight (percentage points)", "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised.")}
         </div>
       ),
+      calculation: workingsFor(c, s.sectorOverweight, "Overweight (percentage points)", "How far the most overweight sector is above the S&P 500, on the equity part of the portfolio. Underweights are not penalised."),
     },
     {
       id: d.id,
@@ -231,9 +231,9 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
             {r.breadth.effectiveStocks !== null && <>; they behave like about <span className="font-mono font-medium">{r.breadth.effectiveStocks.toFixed(1)}</span> equally sized stocks</>}.
           </p>
           {unavailable(d)}
-          {workingsFor(d, s.breadth, "Effective number of stocks", "How many equally sized stocks your stock holdings behave like (1 divided by the sum of the squared weights). Only counted when stocks are most of the portfolio.")}
         </div>
       ),
+      calculation: workingsFor(d, s.breadth, "Effective number of stocks", "How many equally sized stocks your stock holdings behave like (1 divided by the sum of the squared weights). Only counted when stocks are most of the portfolio."),
     },
   ];
 
