@@ -158,7 +158,7 @@ export function incomeDependence(input: IncomeDependenceInput, settings: IncomeS
     flag: dependent ? "dependence" : null,
     flagLabel: dependent ? "Potential income dependence" : null,
     headlineValue: pct0(share),
-    headlineUnit: `of income from the top ${settings.topN} holdings`,
+    headlineUnit: `of income from your top ${settings.topN} income payers`,
     summary: incomeSummary(share, settings),
   };
 }

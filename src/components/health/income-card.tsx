@@ -78,7 +78,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
   return [
     {
       id: "income",
-      label: `Top-${n} holdings, share of annual income`,
+      label: `Top ${n} income payers, share of annual income`,
       valueText: ok && r.topSharePct !== null ? pct1(r.topSharePct) : "–",
       score: r.score,
       note: r.availability === "insufficient" ? "No dividend data" : r.flag === "few_payers" ? "Too few payers" : "No income",
@@ -87,7 +87,7 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
         <div className="space-y-4">
           {r.flag === "dependence" && r.topSharePct !== null && (
             <Flag title="Potential income dependence">
-              {pct1(r.topSharePct)} of your annual income comes from just your top {n} holdings ({names}). If one of them cut or stopped its dividend, your income would drop noticeably. This is a flag, not a
+              {pct1(r.topSharePct)} of your annual income comes from just your {n} highest income-paying holdings ({names}). If one of them cut or stopped its dividend, your income would drop noticeably. This is a flag, not a
               verdict: it is shown when the top {n} give more than {settings.flagAboveShare}% of your income.
             </Flag>
           )}
@@ -116,12 +116,12 @@ export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
       calculation: (
         <HowCalculated
             name={`Top-${n} income share`}
-            inputLabel={`Top-${n} holdings, share of annual income`}
+            inputLabel={`Top ${n} income payers, share of annual income`}
             inputValue={ok ? r.topSharePct : null}
             inputText={ok && r.topSharePct !== null ? pct1(r.topSharePct) : "Not available"}
             anchors={settings.top3Share}
             anchorUnit={`Top-${n} share of income (%)`}
-            explanation={`The share of your annual income that comes from your ${n} biggest income-paying holdings. It is only scored with at least ${settings.minPayersToScore} income-paying holdings, because with fewer the share would always be 100%.`}
+            explanation={`The share of your annual income that comes from your ${n} highest income-paying holdings (the ones that pay you the most, whatever their size). It is only scored with at least ${settings.minPayersToScore} income-paying holdings, because with fewer the share would always be 100%.`}
           />
       ),
     },
