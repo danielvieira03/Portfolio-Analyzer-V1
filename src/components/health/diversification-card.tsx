@@ -126,13 +126,16 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
       state: stateOf(a),
       workings: (
         <div className="space-y-4">
-          <div>
-            <SubHeading>Your 5 largest holdings</SubHeading>
-            <HoldingBars holdings={r.topHoldings} />
-            <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-              Weights are shares of your whole portfolio, cash included. The score counts individual stocks only; funds are tagged and are never treated as stock concentration.
-            </p>
-          </div>
+          {r.topStocks.length > 0 && (
+            <div>
+              <SubHeading>Your {r.topStocks.length === 1 ? "largest individual stock" : `${r.topStocks.length} largest individual stocks`}</SubHeading>
+              <HoldingBars holdings={r.topStocks} />
+              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
+                Together {formatPercent(r.topStocks.reduce((t, h) => t + h.weight, 0), 1)} of your portfolio. Weights are shares of your whole portfolio, cash included. Only individual stocks are counted here: funds are never treated as stock
+                concentration.
+              </p>
+            </div>
+          )}
           {unavailable(a)}
         </div>
       ),
