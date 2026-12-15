@@ -5,6 +5,7 @@
 import { BETA, STATUS_LABEL } from "@/config/health";
 import { equityBeta } from "@/lib/health/beta";
 import { expenseRatio } from "@/lib/health/expense";
+import { incomeDependence } from "@/lib/health/income-concentration";
 import { diversification } from "@/lib/health/diversification";
 import { FALLBACK_BENCHMARK, type Benchmark } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, gainLossPct, summarize, topHoldings } from "@/lib/portfolio/calc";
@@ -37,6 +38,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const countries = countryExposure(positions, etfBreakdowns);
   const income = portfolioIncome(positions, cash);
   const health = diversification({ positions, cash, etfBreakdowns, benchmark: benchmark.weights });
+  const incomeDep = incomeDependence({ positions, cash });
   const expense = expenseRatio({ positions, cash, expenseRatios: doc.expenseRatios, expenseOverrides: doc.expenseOverrides });
   const beta = equityBeta({ positions, betas: doc.betas, target: doc.healthSettings.targetBeta ?? BETA.defaultTarget, now: new Date() });
 
@@ -112,7 +114,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         .map((c) => ({ ticker: c.ticker, annual: money(c.annual), yieldPct: pct(c.yield) })),
     },
     portfolioHealth: {
-      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. The diversification, equity beta and expense ratio scores exist so far; the income score is not available yet.",
+      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Four health scores exist: diversification, equity beta, expense ratio and income dependence; a score is null when it does not apply or there is too little data. The overall health score is not part of this data yet.",
       diversification: {
         scoreOutOf100: health.score === null ? null : Math.round(health.score),
         rating: health.status === null ? null : STATUS_LABEL[health.status],
@@ -136,6 +138,18 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         holdingsWithoutBeta: beta.excluded.map((e) => e.ticker),
         ifMarketMoves: beta.scenarios.map((s) => ({ marketMovePct: s.marketMovePct, equityHoldingsChangePct: Math.round(s.equityChangePct * 10) / 10, equityHoldingsChangeValue: money(s.equityChangeValue) })),
         scenarioNote: "Equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of the total portfolio.",
+      },
+      incomeDependence: {
+        note: "How much of the annual income comes from the 3 biggest income-paying holdings (stocks, ETFs and bond funds count alike). Uses the same income figures as the Income tab (before tax, no reinvestment, cash interest not included). It is only scored with at least 4 income-paying holdings, because with 3 or fewer the share would always be 100%. Income, yield and the number of payers are for information and do not change the score.",
+        scoreOutOf100: incomeDep.score === null ? null : Math.round(incomeDep.score),
+        rating: incomeDep.status === null ? null : STATUS_LABEL[incomeDep.status],
+        top3ShareOfIncomePct: incomeDep.availability === "ok" && incomeDep.topSharePct !== null ? Math.round(incomeDep.topSharePct * 10) / 10 : null,
+        flag: incomeDep.flagLabel,
+        summary: incomeDep.summary,
+        notScoredBecause: incomeDep.reason ?? null,
+        incomePayingHoldings: incomeDep.payerCount,
+        top3Payers: incomeDep.topPayers.map((p) => ({ ticker: p.ticker, annualIncome: money(p.annual), shareOfIncomePct: pct(p.shareOfIncome) })),
+        holdingsWithoutDividendData: incomeDep.unavailable.map((u) => u.ticker),
       },
       expenseRatio: {
         note: "Fund-level costs only (advisory fees, commissions and trading costs are not included). Individual stocks count as 0%. The score uses the fund-sleeve ratio (annual fees divided by the funds' own value). A fund with no expense ratio is left out and listed, never counted as free.",

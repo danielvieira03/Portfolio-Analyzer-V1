@@ -80,8 +80,10 @@ export const EXPENSE = {
 /** Income dependence: how much of the income comes from the top 3 income-producing holdings. */
 export const INCOME = {
   top3Share: [{ x: 40, score: 100 }, { x: 50, score: 75 }, { x: 65, score: 50 }, { x: 85, score: 0 }] satisfies Anchor[],
+  /** How many of the biggest income payers are counted. */
+  topN: 3,
   /** Show the "Potential income dependence" flag when the top 3 give MORE than this share (percent). */
   flagAboveShare: 50,
-  /** With this many income payers or fewer the top-3 share is 100% by construction, so it is not scored. */
+  /** At least this many income payers are needed to score it: with 3 or fewer the top-3 share is 100% by construction, so it is not scored. */
   minPayersToScore: 4,
 } as const;
