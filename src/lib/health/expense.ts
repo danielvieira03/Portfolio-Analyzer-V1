@@ -14,7 +14,7 @@
 import { COVERAGE_MIN, EXPENSE, STATUS_THRESHOLDS } from "@/config/health";
 import { formatCurrency } from "@/lib/format";
 import { marketValue, summarize } from "@/lib/portfolio/calc";
-import type { ExpenseRecord, Position } from "@/lib/portfolio/types";
+import type { ExpenseRecord, HoldingClass, Position } from "@/lib/portfolio/types";
 import { holdingKind } from "./diversification";
 import { interpolate, statusFor, type Anchor, type MetricAvailability, type Status } from "./scoring";
 
@@ -41,6 +41,8 @@ export interface FundFee {
   ticker: string;
   name: string;
   kind: "fund" | "alternative";
+  /** The holding's asset class (Equities = an equity ETF/fund, Fixed Income = a bond fund, Alternatives), shown as a tag after the name. */
+  assetClass: HoldingClass;
   value: number;
   /** Percent a year (0.03 = 0.03%). */
   ratioPct: number;
@@ -136,7 +138,7 @@ export function expenseRatio(input: ExpenseInput, settings: ExpenseSettings = DE
       missing.push({ ticker, name: p.name, value });
       continue;
     }
-    fees.push({ ticker, name: p.name, kind: holdingKind(p) === "alternative" ? "alternative" : "fund", value, ratioPct: ratio, manual: typeof manual === "number", providerPct, annualFee: (value * ratio) / 100 });
+    fees.push({ ticker, name: p.name, kind: holdingKind(p) === "alternative" ? "alternative" : "fund", assetClass: p.assetClass, value, ratioPct: ratio, manual: typeof manual === "number", providerPct, annualFee: (value * ratio) / 100 });
   }
   missing.sort((a, b) => b.value - a.value);
 

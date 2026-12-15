@@ -13,6 +13,9 @@ import { HowCalculated } from "./how-calculated";
 
 const pct2 = (n: number) => `${n.toFixed(2)}%`;
 
+/** The small tag after a fund's name: what kind of fund it is. */
+const ASSET_TAG: Record<FundFee["assetClass"], string> = { Equities: "equity", "Fixed Income": "fixed income", Alternatives: "alternative" };
+
 function SubHeading({ children }: { children: React.ReactNode }) {
   return <h4 className="label-caps mb-1.5">{children}</h4>;
 }
@@ -130,7 +133,7 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
       <tr className="border-t">
         <td className="py-1.5 pl-2">
           <span className="font-mono font-medium">{f.ticker}</span> <span className="text-muted-foreground">{f.name}</span>
-          {f.kind === "alternative" && <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">alternative</span>}
+          <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{ASSET_TAG[f.assetClass]}</span>
         </td>
         <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(f.value)}</td>
         <td className="py-1.5 text-right font-mono tabular-nums">

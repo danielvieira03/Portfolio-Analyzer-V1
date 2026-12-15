@@ -84,6 +84,12 @@ describe("what counts as a fund", () => {
     expect(r.annualFee).toBeCloseTo(0.3 + 0.3 + 4, 10);
   });
 
+  it("each fund carries its asset class, for the tag after its name: equity, fixed income or alternative", () => {
+    const r = run([etf("VOO", 1000), bond("BND", 1000), alt("GLD", 1000)], { VOO: fee(0.03), BND: fee(0.03), GLD: fee(0.4) });
+    const cls = Object.fromEntries(r.funds.map((f) => [f.ticker, f.assetClass]));
+    expect(cls).toEqual({ VOO: "Equities", BND: "Fixed Income", GLD: "Alternatives" });
+  });
+
   it("is 'not applicable' with no funds (only stocks and cash), and excluded rather than scored", () => {
     const r = run([stock("A", 1000)], {}, {}, 500);
     expect(r.availability).toBe("not_applicable");
