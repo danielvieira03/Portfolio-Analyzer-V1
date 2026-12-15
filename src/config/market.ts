@@ -16,6 +16,14 @@ export const BREAKDOWN_REFRESH_DAYS = 7;
 export const BREAKDOWN_MAX_PER_REFRESH = 50;
 
 /**
+ * How often a fund's expense ratio is looked up again, in days (fees change rarely). Each lookup is 1 market data call per fund (the same
+ * "ETF info" answer that has the fee); a newly added fund is looked up on its first refresh. Used by the Portfolio Health tab.
+ */
+export const EXPENSE_REFRESH_DAYS = 7;
+/** Most funds whose expense ratio is looked up in one refresh (the rest wait for the next one). */
+export const EXPENSE_MAX_PER_REFRESH = 50;
+
+/**
  * The name FMP uses for each sector, mapped to the app's S&P 500 style sector names. FMP uses its own names for
  * companies but the fund company's S&P / GICS style names for many ETFs (e.g. iShares funds say "Financials",
  * "Health Care", "Communication"), so both spellings are listed. Anything not listed counts as Unclassified.

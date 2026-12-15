@@ -73,6 +73,37 @@ describe("runPriceRefresh", () => {
     expect(fetchPrices).toHaveBeenCalledOnce(); // one profile lookup per ticker already covers beta
   });
 
+  it("looks up each fund's expense ratio once a week (1 call per fund, funds only), never for stocks", async () => {
+    const store = setup();
+    const funds = store.getSnapshot().doc.holdings.filter((h) => !(h.assetClass === "Equities" && h.sector !== "Diversified")).map((h) => h.ticker.toUpperCase());
+    const stocks = store.getSnapshot().doc.holdings.filter((h) => h.assetClass === "Equities" && h.sector !== "Diversified").map((h) => h.ticker.toUpperCase());
+    expect(stocks.length).toBeGreaterThan(0);
+    const fetchExpenseRatios = vi.fn(async (tickers: string[]) => ({ status: "ok" as const, ratios: Object.fromEntries(tickers.map((t) => [t, t === funds[0] ? null : 0.1])) }));
+    await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios, now: () => now });
+    expect(fetchExpenseRatios).toHaveBeenCalledOnce();
+    expect([...fetchExpenseRatios.mock.calls[0][0]].sort()).toEqual([...funds].sort());
+    const saved = store.getSnapshot().doc.expenseRatios;
+    expect(saved[funds[0]]).toEqual({ pct: null, checkedAt: now.toISOString() });
+    expect(saved[funds[1]].pct).toBe(0.1);
+    // two minutes later nothing is due, so no second call; a week later every fund is asked again
+    await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios, now: () => new Date(now.getTime() + 120_000) });
+    expect(fetchExpenseRatios).toHaveBeenCalledOnce();
+    await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios, now: () => new Date(now.getTime() + 7 * 86_400_000) });
+    expect(fetchExpenseRatios).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed or limited fee lookup never breaks the refresh or erases saved fees", async () => {
+    const store = setup();
+    const funds = store.getSnapshot().doc.holdings.filter((h) => !(h.assetClass === "Equities" && h.sector !== "Diversified")).map((h) => h.ticker.toUpperCase());
+    await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios: async (t) => ({ status: "ok", ratios: Object.fromEntries(t.map((x) => [x, 0.2])) }), now: () => now });
+    const later = () => new Date(now.getTime() + 8 * 86_400_000);
+    const r1 = await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios: async () => { throw new Error("offline"); }, now: later });
+    expect(r1.status).toBe("updated");
+    const r2 = await runPriceRefresh(true, { store, fetchPrices: async () => answer(store), fetchExpenseRatios: async () => ({ status: "limit", ratios: {} }), now: later });
+    expect(r2.status).toBe("updated");
+    expect(store.getSnapshot().doc.expenseRatios[funds[0]].pct).toBe(0.2);
+  });
+
   it("refreshes when the last refresh is an hour old", async () => {
     const store = setup({ updatedAt: "2026-10-18T11:00:00.000Z" });
     const fetchPrices = vi.fn(async () => answer(store));

@@ -1,6 +1,6 @@
 // Price refresh for this browser's portfolio. BROWSER ONLY (it uses the browser store).
 
-import { fetchBreakdownsAction, fetchPricesAction } from "@/app/holdings/actions";
+import { fetchBreakdownsAction, fetchExpenseRatiosAction, fetchPricesAction } from "@/app/holdings/actions";
 import { getBrowserStore } from "./browser";
 import { onceAtATime, runPriceRefresh, type PriceRefreshResult } from "./price-refresh";
 
@@ -10,6 +10,7 @@ export const refreshPrices: (force: boolean) => Promise<PriceRefreshResult> = on
     store: getBrowserStore(),
     fetchPrices: fetchPricesAction,
     fetchBreakdowns: fetchBreakdownsAction,
+    fetchExpenseRatios: fetchExpenseRatiosAction,
   }),
 );
 

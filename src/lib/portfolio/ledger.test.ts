@@ -3,7 +3,7 @@ import { DEMO_PORTFOLIOS, demoById } from "@/config/demo-portfolios";
 import type { HoldingInput } from "@/lib/holdings/schema";
 import {
   addHolding, addLearnedFunds, applyBreakdowns, applyPrices, clearDemo, fillSubtypes, importHoldings, libraryFunds,
-  applyClaudeBreakdowns, applyClaudeSectors, applyDurations, demoDoc, emptyDoc, removeHolding, saveHolding, setCash, setTargetBeta, type PortfolioDoc,
+  applyClaudeBreakdowns, applyClaudeSectors, applyDurations, demoDoc, emptyDoc, applyExpenseRatios, removeHolding, saveHolding, setCash, setExpenseOverride, setTargetBeta, type PortfolioDoc,
 } from "./ledger";
 
 let n = 0;
@@ -13,7 +13,7 @@ const input = (o: Partial<HoldingInput> = {}): HoldingInput => ({
   shares: 10, costBasisPerShare: 100, currentPrice: 150, ...o,
 });
 const empty = (o: Partial<PortfolioDoc> = {}): PortfolioDoc => ({
-  version: 1, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, healthSettings: {}, ...o,
+  version: 1, holdings: [], cash: 0, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {}, betas: {}, expenseRatios: {}, expenseOverrides: {}, healthSettings: {}, ...o,
 });
 const withApple = () => addHolding(empty(), input(), undefined, id).doc;
 
@@ -476,5 +476,52 @@ describe("setTargetBeta", () => {
   it("returns the same portfolio when nothing changes", () => {
     const d = setTargetBeta(empty(), 0.7);
     expect(setTargetBeta(d, 0.7)).toBe(d);
+  });
+});
+
+describe("expense ratios (Portfolio Health)", () => {
+  const t0 = new Date("2026-12-01T12:00:00Z");
+  const t1 = new Date("2026-12-09T12:00:00Z");
+
+  it("saves looked-up ratios by upper-case ticker with the time, including 'none'", () => {
+    const d = applyExpenseRatios(empty(), { VOO: 0.03, MYSTERY: null }, t0);
+    expect(d.expenseRatios).toEqual({ VOO: { pct: 0.03, checkedAt: t0.toISOString() }, MYSTERY: { pct: null, checkedAt: t0.toISOString() } });
+  });
+  it("a newer number replaces the saved one, but 'none' never erases a saved number (only its lookup time moves)", () => {
+    const first = applyExpenseRatios(empty(), { VOO: 0.03 }, t0);
+    expect(applyExpenseRatios(first, { VOO: 0.04 }, t1).expenseRatios.VOO).toEqual({ pct: 0.04, checkedAt: t1.toISOString() });
+    expect(applyExpenseRatios(first, { VOO: null }, t1).expenseRatios.VOO).toEqual({ pct: 0.03, checkedAt: t1.toISOString() });
+  });
+  it("funds not in the answer keep what they had, an empty answer changes nothing, and the visitor's own values are never touched", () => {
+    const d = { ...applyExpenseRatios(empty(), { VOO: 0.03 }, t0), expenseOverrides: { VOO: 0.5 } };
+    const after = applyExpenseRatios(d, { BND: 0.03 }, t1);
+    expect(after.expenseRatios.VOO.pct).toBe(0.03);
+    expect(after.expenseOverrides).toEqual({ VOO: 0.5 });
+    expect(applyExpenseRatios(d, {}, t1)).toBe(d);
+  });
+  it("is not an edit: a demo stays a demo", () => {
+    expect(applyExpenseRatios({ ...empty(), isDemoData: true }, { VOO: 0.03 }, t0).isDemoData).toBe(true);
+  });
+});
+
+describe("setExpenseOverride", () => {
+  it("saves a manual ratio under the upper-case ticker (three decimals), and 0 is a real value", () => {
+    expect(setExpenseOverride(empty(), " voo ", 0.0345).expenseOverrides).toEqual({ VOO: 0.035 });
+    expect(setExpenseOverride(empty(), "FREE", 0).expenseOverrides).toEqual({ FREE: 0 });
+  });
+  it("null removes it; removing something that is not there changes nothing", () => {
+    const d = setExpenseOverride(empty(), "VOO", 0.5);
+    expect(setExpenseOverride(d, "voo", null).expenseOverrides).toEqual({});
+    expect(setExpenseOverride(empty(), "VOO", null)).toEqual(empty());
+  });
+  it("ignores anything out of range or not a number, and a blank ticker", () => {
+    for (const bad of [-0.01, 10.01, Number.NaN, Number.POSITIVE_INFINITY]) expect(setExpenseOverride(empty(), "VOO", bad)).toEqual(empty());
+    expect(setExpenseOverride(empty(), "  ", 0.5)).toEqual(empty());
+  });
+  it("accepts the ends of the range and returns the same portfolio when nothing changes; it is not an edit", () => {
+    expect(setExpenseOverride(empty(), "A", 10).expenseOverrides.A).toBe(10);
+    const d = setExpenseOverride({ ...empty(), isDemoData: true }, "A", 0.2);
+    expect(setExpenseOverride(d, "A", 0.2)).toBe(d);
+    expect(d.isDemoData).toBe(true);
   });
 });
