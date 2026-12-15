@@ -150,13 +150,10 @@ export function countKinds(positions: Pick<Position, "assetClass" | "sector">[])
   return counts;
 }
 
-function unitText(counts: ReturnType<typeof countKinds>): string {
-  const parts = [
-    counts.stocks > 0 ? `${counts.stocks} ${counts.stocks === 1 ? "stock" : "stocks"}` : null,
-    counts.funds > 0 ? `${counts.funds} ${counts.funds === 1 ? "fund" : "funds"}` : null,
-    counts.other > 0 ? `${counts.other} other` : null,
-  ].filter(Boolean);
-  return [counts.total === 1 ? "position" : "positions", ...parts].join(" · ");
+/** "positions · 1.6% on your biggest stock" (just "positions" when no individual stock is held). */
+function unitText(total: number, largestStockPct: number | null): string {
+  const word = total === 1 ? "position" : "positions";
+  return largestStockPct === null ? word : `${word} · ${pct1(largestStockPct)} on your biggest stock`;
 }
 
 export function diversification(input: DiversificationInput, settings: DiversificationSettings = DEFAULT_DIVERSIFICATION_SETTINGS): DiversificationResult {
@@ -264,7 +261,7 @@ export function diversification(input: DiversificationInput, settings: Diversifi
     score,
     status: score === null ? null : statusFor(score, STATUS_THRESHOLDS),
     headlineValue: String(counts.total),
-    headlineUnit: unitText(counts),
+    headlineUnit: unitText(counts.total, largest ? largestPct : null),
     summary: "",
     counts,
     components,

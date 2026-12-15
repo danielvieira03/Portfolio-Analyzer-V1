@@ -57,13 +57,14 @@ describe("holdingKind and counts", () => {
     expect(holdingKind(alt("GLD", 1))).toBe("alternative");
   });
 
-  it("counts positions and builds the 'stocks / funds / other' text", () => {
+  it("counts positions and builds the headline text", () => {
     const r = run([stock("A", 100), stock("B", 100), equityFund("VOO", 100), bondFund("BND", 100), alt("GLD", 100)]);
     expect(countKinds([stock("A", 1), equityFund("V", 1), bondFund("B", 1), alt("G", 1)])).toEqual({ total: 4, stocks: 1, funds: 2, other: 1 });
     expect(r.counts).toEqual({ total: 5, stocks: 2, funds: 2, other: 1 });
     expect(r.headlineValue).toBe("5");
-    expect(r.headlineUnit).toBe("positions · 2 stocks · 2 funds · 1 other");
-    expect(run([stock("A", 100)]).headlineUnit).toBe("position · 1 stock");
+    expect(r.headlineUnit).toBe("positions · 20.0% on your biggest stock"); // 100 of 500
+    expect(run([stock("A", 100)]).headlineUnit).toBe("position · 100.0% on your biggest stock");
+    expect(run([bondFund("BND", 100), alt("GLD", 100)]).headlineUnit).toBe("positions"); // no individual stock held
   });
 });
 
