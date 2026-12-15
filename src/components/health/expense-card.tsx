@@ -178,12 +178,6 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
           <tbody>{sorted.map((f) => <Fragment key={f.ticker}>{row(f)}</Fragment>)}</tbody>
         </table>
       </div>
-      <p className="text-[12px] leading-snug text-muted-foreground">
-        {sort.key === "fee" && sort.dir === "desc"
-          ? "Sorted by annual fee in dollars, highest first (not by each fund’s own expense ratio): annual fee = market value × expense ratio. "
-          : "Click a column heading to sort by it, and again to flip the order. Annual fee = market value × expense ratio. "}
-        A big cheap fund can cost more in dollars than a small expensive one. Expense ratios are the provider’s, refreshed about weekly, unless you typed one in.
-      </p>
     </div>
   );
 }
