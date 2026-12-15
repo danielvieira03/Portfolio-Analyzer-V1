@@ -6,7 +6,7 @@ import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tool
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BETA } from "@/config/health";
-import { DEFAULT_BETA_SETTINGS, scenariosFor, type BetaResult, type BetaScenario } from "@/lib/health/beta";
+import { DEFAULT_BETA_SETTINGS, type BetaSettings, scenariosFor, type BetaResult, type BetaScenario } from "@/lib/health/beta";
 import { formatCurrency, formatPercent, formatSignedCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
@@ -289,9 +289,8 @@ function ScenarioTable({ result }: { result: BetaResult }) {
 }
 
 /** The rows of the Equity Beta card's "Score by component": the scored distance from the target, then two rows shown for information. */
-export function betaRows(r: BetaResult, onTargetChange: (value: number) => void): ComponentRow[] {
+export function betaRows(r: BetaResult, onTargetChange: (value: number) => void, settings: BetaSettings = DEFAULT_BETA_SETTINGS): ComponentRow[] {
   const ok = r.availability === "ok";
-  const settings = DEFAULT_BETA_SETTINGS;
   const stateOf = r.availability === "ok" ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
 
   const rows: ComponentRow[] = [

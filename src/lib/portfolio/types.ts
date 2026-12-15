@@ -55,6 +55,12 @@ export interface ExpenseRecord {
 export interface HealthSettings {
   /** The beta the visitor wants the equity part of the portfolio to have (default 1.00, the market). */
   targetBeta?: number;
+  /** How the four metrics count towards the overall score (percent; the editor makes them add up to 100). Saved as a complete set. */
+  weights?: { diversification: number; beta: number; income: number; expense: number };
+  /** The visitor's own score anchors (each list from the smallest x up). Only the metrics they changed are saved; the rest use the built-in ones. */
+  anchors?: Partial<Record<"top5Stocks" | "largestStock" | "sectorOverweight" | "breadth" | "beta" | "income" | "expense", { x: number; score: number }[]>>;
+  /** Their own data-coverage minimums, as fractions (0.6 = 60%). Only the ones they changed are saved. */
+  coverage?: { sector?: number; beta?: number; expense?: number };
 }
 
 /** A position as the math functions see it — plain numbers, no database types. */

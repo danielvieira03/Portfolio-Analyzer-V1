@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_INCOME_SETTINGS, type IncomeDependenceResult, type PayerRow } from "@/lib/health/income-concentration";
+import { DEFAULT_INCOME_SETTINGS, type IncomeSettings, type IncomeDependenceResult, type PayerRow } from "@/lib/health/income-concentration";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import type { ComponentRow } from "./component-scores";
 import { HowCalculated } from "./how-calculated";
@@ -68,9 +68,8 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
 }
 
 /** The row of the Income Dependence card: the scored top-3 share, with the top 3 payers inside. */
-export function incomeRows(r: IncomeDependenceResult): ComponentRow[] {
+export function incomeRows(r: IncomeDependenceResult, settings: IncomeSettings = DEFAULT_INCOME_SETTINGS): ComponentRow[] {
   const ok = r.availability === "ok";
-  const settings = DEFAULT_INCOME_SETTINGS;
   const n = settings.topN;
   const state = ok ? undefined : r.availability === "insufficient" ? ("insufficient" as const) : ("na" as const);
   const names = joinNames(r.topPayers.map((p) => p.ticker));

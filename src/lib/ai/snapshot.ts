@@ -2,11 +2,8 @@
 // already shows. It only CALLS the shared functions (nothing is recalculated here) and rounds for size. When a new
 // analytic is added to the app, add it here too (and to snapshot.test.ts) so the assistant can talk about it.
 
-import { BETA, STATUS_LABEL } from "@/config/health";
-import { equityBeta } from "@/lib/health/beta";
-import { expenseRatio } from "@/lib/health/expense";
-import { incomeDependence } from "@/lib/health/income-concentration";
-import { diversification } from "@/lib/health/diversification";
+import { STATUS_LABEL } from "@/config/health";
+import { healthReport } from "@/lib/health/overall";
 import { FALLBACK_BENCHMARK, type Benchmark } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, gainLossPct, summarize, topHoldings } from "@/lib/portfolio/calc";
 import { countryExposure } from "@/lib/portfolio/country-exposure";
@@ -37,10 +34,9 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const exposure = lookThroughExposure(positions, etfBreakdowns, { durations });
   const countries = countryExposure(positions, etfBreakdowns);
   const income = portfolioIncome(positions, cash);
-  const health = diversification({ positions, cash, etfBreakdowns, benchmark: benchmark.weights });
-  const incomeDep = incomeDependence({ positions, cash });
-  const expense = expenseRatio({ positions, cash, expenseRatios: doc.expenseRatios, expenseOverrides: doc.expenseOverrides });
-  const beta = equityBeta({ positions, betas: doc.betas, target: doc.healthSettings.targetBeta ?? BETA.defaultTarget, now: new Date() });
+  // Portfolio Health: the same report the tab shows (the visitor's own thresholds applied).
+  const report = healthReport({ doc, benchmark: benchmark.weights, now: new Date() });
+  const { diversification: health, income: incomeDep, expense, beta } = report;
 
   const ranked = topHoldings(positions, cash, positions.length);
   const listed = ranked.slice(0, MAX_HOLDINGS);
@@ -114,7 +110,16 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         .map((c) => ({ ticker: c.ticker, annual: money(c.annual), yieldPct: pct(c.yield) })),
     },
     portfolioHealth: {
-      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Four health scores exist: diversification, equity beta, expense ratio and income dependence; a score is null when it does not apply or there is too little data. The overall health score is not part of this data yet.",
+      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Four health scores exist: diversification, equity beta, expense ratio and income dependence; a score is null when it does not apply or there is too little data. The overall health score is the weighted average of the metrics that have a score (a metric with no score is left out and the others re-normalised). The thresholds are the visitor's own if they changed them in Edit thresholds.",
+      overall: {
+        scoreOutOf100: report.overall === null ? null : Math.round(report.overall),
+        rating: report.status === null ? null : STATUS_LABEL[report.status],
+        summary: report.summary,
+        customThresholds: report.settings.customised,
+        metrics: report.parts.map((p) => ({ metric: p.title, scoreOutOf100: p.score === null ? null : Math.round(p.score), configuredWeightPct: Math.round(p.weight * 10) / 10, effectiveWeightPct: Math.round(p.effectiveWeight * 10) / 10 })),
+        leftOut: report.leftOut.map((l) => ({ metric: l.title, why: l.reason })),
+        lowestScores: report.takeaways.map((t) => ({ metric: t.cardTitle, component: t.label, measured: t.valueText, scoreOutOf100: Math.round(t.score), rating: STATUS_LABEL[t.status] })),
+      },
       diversification: {
         scoreOutOf100: health.score === null ? null : Math.round(health.score),
         rating: health.status === null ? null : STATUS_LABEL[health.status],

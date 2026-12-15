@@ -2,7 +2,7 @@
 
 import { Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
-import { DEFAULT_DIVERSIFICATION_SETTINGS, type ComponentResult, type DiversificationResult, type SectorOverweightRow, type WeightedHolding } from "@/lib/health/diversification";
+import { DEFAULT_DIVERSIFICATION_SETTINGS, type DiversificationSettings, type ComponentResult, type DiversificationResult, type SectorOverweightRow, type WeightedHolding } from "@/lib/health/diversification";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
@@ -109,8 +109,7 @@ type ComponentResultAnchors = (typeof DEFAULT_DIVERSIFICATION_SETTINGS)["top5Sto
 const stateOf = (c: ComponentResult) => (c.applicable ? undefined : ("na" as const));
 
 /** The rows of the Diversification card's "Score by component", each with its own details and its own "How this score is calculated". */
-export function diversificationRows(r: DiversificationResult, benchmarkAsOf: string): ComponentRow[] {
-  const s = DEFAULT_DIVERSIFICATION_SETTINGS;
+export function diversificationRows(r: DiversificationResult, benchmarkAsOf: string, s: DiversificationSettings = DEFAULT_DIVERSIFICATION_SETTINGS): ComponentRow[] {
   const byId = (id: string) => r.components.find((c) => c.id === id)!;
   const a = byId("top5Stocks");
   const b = byId("largestStock");
