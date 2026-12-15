@@ -74,12 +74,36 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
 function IncomeTube({ r }: { r: IncomeDependenceResult }) {
   const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
   const other = Math.max(0, r.totalAnnual - together);
+  const fill = r.totalAnnual > 0 ? Math.min(together / r.totalAnnual, 1) : 0;
   const widthOf = (share: number) => `${Math.max(share * 100, 0.8)}%`;
+  // The top-3 amount sits above the end of the amber part and the total above the end of the tube. When the amber part reaches nearly
+  // the end of the tube there is no room for both on one line, so the total goes on its own line above.
+  const crowded = fill > 0.8;
+  const topLabel = (
+    <span className="whitespace-nowrap">
+      <span className="font-mono font-semibold tabular-nums">{formatCurrency(together)}</span> <span className="text-muted-foreground">top {r.topPayers.length} · {formatPercent(fill, 1)}</span>
+    </span>
+  );
+  const totalLabel = (
+    <span className="whitespace-nowrap">
+      <span className="font-mono font-semibold tabular-nums">{formatCurrency(r.totalAnnual)}</span> <span className="text-muted-foreground">total annual income</span>
+    </span>
+  );
   return (
     <div className="mt-3 space-y-1">
-      <div className="text-right text-[12px]">
-        <span className="font-mono font-semibold tabular-nums">{formatCurrency(r.totalAnnual)}</span> <span className="text-muted-foreground">total annual income</span>
-      </div>
+      {other > 0 && !crowded ? (
+        <div className="relative h-4 text-[12px]">
+          <span className="absolute top-0" style={{ right: `${(1 - fill) * 100}%` }}>
+            {topLabel}
+          </span>
+          <span className="absolute right-0 top-0">{totalLabel}</span>
+        </div>
+      ) : (
+        <div className="space-y-0.5 text-right text-[12px]">
+          {other > 0 && <div>{totalLabel}</div>}
+          <div>{other > 0 ? topLabel : totalLabel}</div>
+        </div>
+      )}
       <div className="flex h-3 w-full overflow-hidden rounded-[3px] bg-foreground/10" aria-hidden>
         {r.topPayers.map((p, i) => (
           <span
@@ -92,14 +116,14 @@ function IncomeTube({ r }: { r: IncomeDependenceResult }) {
       </div>
       <div className="flex w-full text-[12px]" aria-hidden>
         {r.topPayers.map((p) => (
-          <span key={`${p.category}:${p.ticker}`} className="shrink-0 whitespace-nowrap pl-0.5 font-mono font-medium" style={{ width: widthOf(p.shareOfIncome) }}>
+          <span key={`${p.category}:${p.ticker}`} className="shrink-0 whitespace-nowrap text-center font-mono font-medium" style={{ width: widthOf(p.shareOfIncome) }}>
             {p.ticker}
           </span>
         ))}
-        {other > 0 && <span className="min-w-0 flex-1 whitespace-nowrap pl-1 text-muted-foreground">Other income</span>}
+        {other > 0 && <span className="min-w-0 flex-1 whitespace-nowrap text-center text-muted-foreground">Other income</span>}
       </div>
       <p className="pt-1 text-[12px] leading-snug text-muted-foreground">
-        The tube is your whole annual income. The filled part is your top {r.topPayers.length} ({formatPercent(together / r.totalAnnual, 1)}), and each divider marks where one holding ends and the next begins.
+        The tube is your whole annual income. The filled part is your top {r.topPayers.length} ({formatPercent(fill, 1)}), and each divider marks where one holding ends and the next begins.
       </p>
     </div>
   );
