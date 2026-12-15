@@ -145,7 +145,7 @@ function ContributorsTable({ result }: { result: BetaResult }) {
  * The bar animation is off on purpose: the chart hides a bar's dollar label while the bar is animating, and dragging the meter keeps
  * restarting the animation, so the numbers would vanish. Without it the bars follow the meter live and the numbers always stay.
  */
-function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaScenario[]; beta: number; changed: boolean; bound: number }) {
+function ScenarioChart({ scenarios, beta, changed, bound, coveredValue }: { scenarios: BetaScenario[]; beta: number; changed: boolean; bound: number; coveredValue: number }) {
   const data = scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
   return (
     <div>
@@ -158,10 +158,16 @@ function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaSce
         </span>
         <span className="ml-auto">Estimated change in the value of your equity holdings{changed ? ` at a beta of ${beta.toFixed(2)}` : ""}</span>
       </div>
-      <div className="h-64">
+      <div
+        className="h-64"
+        role="img"
+        aria-label={`Estimated change in your equity holdings for each market move${changed ? ` at a beta of ${beta.toFixed(2)}` : ""}: ${scenarios
+          .map((s) => `market ${signedPct(s.marketMovePct)}: ${formatSignedCurrency(s.equityChangeValue)} (${signedPct(s.equityChangePct)})`)
+          .join("; ")}`}
+      >
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 256 }}>
           <BarChart data={data} margin={{ top: 24, right: 12, bottom: 8, left: 12 }} barCategoryGap="22%">
-            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickMargin={12} />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} tickMargin={14} />
             <YAxis hide domain={[-bound, bound]} />
             <ReferenceLine y={0} stroke="var(--muted-foreground)" />
             <Tooltip
@@ -181,12 +187,26 @@ function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaSce
               {data.map((r) => (
                 <Cell key={r.marketMovePct} fill={r.marketMovePct >= 0 ? UP : DOWN} />
               ))}
+              {/* Two lines at the free end of each bar: the dollar change, and just below it the percentage change. For every bar `y` is the
+                  bar's far end (the top of an orange bar, the bottom of a blue one; blue bars report a negative height). */}
               <LabelList
                 dataKey="equityChangeValue"
-                position="top"
-                offset={6}
-                formatter={(v: unknown) => formatSignedCurrency(Number(v))}
-                style={{ fill: "var(--foreground)", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+                content={(props) => {
+                  const { x, y, width, value } = props as { x: number; y: number; width: number; value: number };
+                  const up = value >= 0;
+                  const pct = coveredValue > 0 ? (value / coveredValue) * 100 : 0;
+                  const cx = x + width / 2;
+                  return (
+                    <g fontFamily="var(--font-geist-mono)" fontSize={11} textAnchor="middle">
+                      <text x={cx} y={up ? y - 20 : y + 15} fill="var(--foreground)">
+                        {formatSignedCurrency(value)}
+                      </text>
+                      <text x={cx} y={up ? y - 6 : y + 29} fill="var(--muted-foreground)">
+                        {signedPct(pct)}
+                      </text>
+                    </g>
+                  );
+                }}
               />
             </Bar>
           </BarChart>
@@ -208,7 +228,7 @@ function BetaSlider({ original, value, max, onChange, onReset }: { original: num
           <label htmlFor="what-if-beta" className="label-caps">
             What if your equity beta were different?
           </label>
-          <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">Drag the meter to try another beta; the bars and table below update. Your real portfolio is not changed.</p>
+          <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">Drag the meter to try another beta; the bars below update. Your real portfolio is not changed.</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="font-mono text-2xl font-semibold tabular-nums" aria-live="polite">
@@ -251,32 +271,14 @@ function ScenarioTable({ result }: { result: BetaResult }) {
   const [whatIf, setWhatIf] = useState<number | null>(null);
   const max = Math.max(2.5, Math.ceil((original + 0.5) * 10) / 10);
   const biggestMove = Math.max(...result.scenarios.map((s) => Math.abs(s.marketMovePct)), 1);
-  const bound = Math.max(result.coveredValue * max * (biggestMove / 100), 1) * 1.12; // a little headroom for the labels
+  const bound = Math.max(result.coveredValue * max * (biggestMove / 100), 1) * 1.3; // headroom for the two-line labels at the end of the longest bars
   const beta = whatIf ?? original;
   const changed = whatIf !== null && Math.abs(whatIf - original) >= 0.005;
   const scenarios = changed ? scenariosFor(beta, result.coveredValue, result.scenarios.map((s) => s.marketMovePct)) : result.scenarios;
   return (
     <div className="space-y-3">
       <BetaSlider original={original} value={beta} max={max} onChange={setWhatIf} onReset={() => setWhatIf(null)} />
-      <ScenarioChart scenarios={scenarios} beta={beta} changed={changed} bound={bound} />
-      <table className="w-full text-[12px]">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="pb-1 font-medium">If the market (S&amp;P 500) moves</th>
-            <th className="pb-1 text-right font-medium">Estimated change in your equity holdings</th>
-            <th className="pb-1 text-right font-medium">In dollars</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scenarios.map((s) => (
-            <tr key={s.marketMovePct} className="border-t">
-              <td className="py-1.5 font-mono tabular-nums">{signedPct(s.marketMovePct)}</td>
-              <td className="py-1.5 text-right font-mono tabular-nums">{signedPct(s.equityChangePct)}</td>
-              <td className="py-1.5 text-right font-mono tabular-nums">{formatSignedCurrency(s.equityChangeValue)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ScenarioChart scenarios={scenarios} beta={beta} changed={changed} bound={bound} coveredValue={result.coveredValue} />
       <p className="text-[12px] leading-snug text-foreground">Applies to equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of total portfolio change.</p>
       <p className="text-[12px] leading-snug text-muted-foreground">
         Estimated as the value of the equity holdings that have a beta ({formatCurrency(result.coveredValue)}) × beta × the market’s move
