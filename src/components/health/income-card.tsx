@@ -67,6 +67,46 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
   );
 }
 
+/**
+ * A tube that stands for ALL of the portfolio's annual income. The top payers fill the share they provide, side by side with a thin gap
+ * between them, so you can see both the combined share and how big each one is on its own. The empty rest is the other income.
+ */
+function IncomeTube({ r }: { r: IncomeDependenceResult }) {
+  const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
+  const other = Math.max(0, r.totalAnnual - together);
+  return (
+    <div className="mt-3 space-y-1.5">
+      <div className="flex h-3 w-full overflow-hidden rounded-[3px] bg-foreground/10" aria-hidden>
+        {r.topPayers.map((p, i) => (
+          <span
+            key={`${p.category}:${p.ticker}`}
+            title={`${p.ticker}: ${formatCurrency(p.annual)} a year (${formatPercent(p.shareOfIncome, 1)} of your income)`}
+            className={`h-full shrink-0 bg-chart-1 ${i > 0 ? "border-l-2 border-l-background" : ""}`}
+            style={{ width: `${Math.max(p.shareOfIncome * 100, 0.8)}%` }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[12px]">
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          {r.topPayers.map((p) => (
+            <span key={`${p.category}:${p.ticker}`}>
+              <span className="font-mono font-medium">{p.ticker}</span> <span className="font-mono tabular-nums text-muted-foreground">{formatCurrency(p.annual)}</span>
+            </span>
+          ))}
+        </span>
+        {other > 0 && (
+          <span className="text-muted-foreground">
+            All other income <span className="font-mono tabular-nums">{formatCurrency(other)}</span>
+          </span>
+        )}
+      </div>
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        The tube is your whole annual income ({formatCurrency(r.totalAnnual)}). The filled part is your top {r.topPayers.length} ({formatCurrency(together)}, {formatPercent(together / r.totalAnnual, 1)}), and each divider marks where one holding ends and the next begins.
+      </p>
+    </div>
+  );
+}
+
 /** The row of the Income Dependence card: the scored top-3 share, with the top 3 payers inside. */
 export function incomeRows(r: IncomeDependenceResult, settings: IncomeSettings = DEFAULT_INCOME_SETTINGS): ComponentRow[] {
   const ok = r.availability === "ok";
@@ -102,6 +142,7 @@ export function incomeRows(r: IncomeDependenceResult, settings: IncomeSettings =
             <div>
               <SubHeading>Your top {n} income-paying {r.topPayers.length === 1 ? "holding" : "holdings"}</SubHeading>
               <TopPayersTable r={r} />
+              {r.totalAnnual > 0 && <IncomeTube r={r} />}
             </div>
           )}
 
