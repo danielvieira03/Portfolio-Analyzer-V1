@@ -74,34 +74,32 @@ function TopPayersTable({ r }: { r: IncomeDependenceResult }) {
 function IncomeTube({ r }: { r: IncomeDependenceResult }) {
   const together = r.topPayers.reduce((t, p) => t + p.annual, 0);
   const other = Math.max(0, r.totalAnnual - together);
+  const widthOf = (share: number) => `${Math.max(share * 100, 0.8)}%`;
   return (
-    <div className="mt-3 space-y-1.5">
+    <div className="mt-3 space-y-1">
+      <div className="text-right text-[12px]">
+        <span className="font-mono font-semibold tabular-nums">{formatCurrency(r.totalAnnual)}</span> <span className="text-muted-foreground">total annual income</span>
+      </div>
       <div className="flex h-3 w-full overflow-hidden rounded-[3px] bg-foreground/10" aria-hidden>
         {r.topPayers.map((p, i) => (
           <span
             key={`${p.category}:${p.ticker}`}
             title={`${p.ticker}: ${formatCurrency(p.annual)} a year (${formatPercent(p.shareOfIncome, 1)} of your income)`}
             className={`h-full shrink-0 bg-chart-1 ${i > 0 ? "border-l-2 border-l-background" : ""}`}
-            style={{ width: `${Math.max(p.shareOfIncome * 100, 0.8)}%` }}
+            style={{ width: widthOf(p.shareOfIncome) }}
           />
         ))}
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[12px]">
-        <span className="flex flex-wrap gap-x-4 gap-y-1">
-          {r.topPayers.map((p) => (
-            <span key={`${p.category}:${p.ticker}`}>
-              <span className="font-mono font-medium">{p.ticker}</span> <span className="font-mono tabular-nums text-muted-foreground">{formatCurrency(p.annual)}</span>
-            </span>
-          ))}
-        </span>
-        {other > 0 && (
-          <span className="text-muted-foreground">
-            All other income <span className="font-mono tabular-nums">{formatCurrency(other)}</span>
+      <div className="flex w-full text-[12px]" aria-hidden>
+        {r.topPayers.map((p) => (
+          <span key={`${p.category}:${p.ticker}`} className="shrink-0 whitespace-nowrap pl-0.5 font-mono font-medium" style={{ width: widthOf(p.shareOfIncome) }}>
+            {p.ticker}
           </span>
-        )}
+        ))}
+        {other > 0 && <span className="min-w-0 flex-1 whitespace-nowrap pl-1 text-muted-foreground">Other income</span>}
       </div>
-      <p className="text-[12px] leading-snug text-muted-foreground">
-        The tube is your whole annual income ({formatCurrency(r.totalAnnual)}). The filled part is your top {r.topPayers.length} ({formatCurrency(together)}, {formatPercent(together / r.totalAnnual, 1)}), and each divider marks where one holding ends and the next begins.
+      <p className="pt-1 text-[12px] leading-snug text-muted-foreground">
+        The tube is your whole annual income. The filled part is your top {r.topPayers.length} ({formatPercent(together / r.totalAnnual, 1)}), and each divider marks where one holding ends and the next begins.
       </p>
     </div>
   );
