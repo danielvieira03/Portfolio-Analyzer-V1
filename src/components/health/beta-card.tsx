@@ -142,9 +142,10 @@ function ContributorsTable({ result }: { result: BetaResult }) {
 /**
  * `bound` is the largest dollar change the chart can ever show (at the slider's highest beta and the biggest market move). The scale stays
  * fixed at it, so a bar visibly grows and shrinks as the meter moves instead of the chart re-fitting itself to the biggest bar.
+ * The bar animation is off on purpose: the chart hides a bar's dollar label while the bar is animating, and dragging the meter keeps
+ * restarting the animation, so the numbers would vanish. Without it the bars follow the meter live and the numbers always stay.
  */
 function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaScenario[]; beta: number; changed: boolean; bound: number }) {
-  const calm = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const data = scenarios.map((s) => ({ label: `${s.marketMovePct > 0 ? "+" : ""}${s.marketMovePct}%`, ...s }));
   return (
     <div>
@@ -176,7 +177,7 @@ function ScenarioChart({ scenarios, beta, changed, bound }: { scenarios: BetaSce
                 );
               }}
             />
-            <Bar dataKey="equityChangeValue" radius={2} barSize={56} isAnimationActive={!calm} animationDuration={220} animationEasing="ease-out">
+            <Bar dataKey="equityChangeValue" radius={2} barSize={56} isAnimationActive={false}>
               {data.map((r) => (
                 <Cell key={r.marketMovePct} fill={r.marketMovePct >= 0 ? UP : DOWN} />
               ))}
