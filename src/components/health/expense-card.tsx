@@ -143,7 +143,7 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
               <th className="pb-1 pl-2 font-medium">Fund</th>
               <th className="pb-1 text-right font-medium">Market value</th>
               <th className="pb-1 text-right font-medium">Expense ratio</th>
-              <th className="pb-1 text-right font-medium">Annual fee</th>
+              <th className="pb-1 text-right font-medium" aria-sort="descending">Annual fee ↓</th>
               <th className="pb-1 text-right font-medium">Share of total fees</th>
               <th className="pb-1 pr-2" aria-hidden />
             </tr>
@@ -152,7 +152,7 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
         </table>
       </div>
       <p className="text-[12px] leading-snug text-muted-foreground">
-        Annual fee = market value × expense ratio. The {costliest.length} costliest funds in dollars are highlighted
+        Sorted by annual fee in dollars, highest first (not by each fund’s own expense ratio): annual fee = market value × expense ratio. The {costliest.length} costliest funds in dollars are highlighted
         {costliest.length > 0 && ` (${costliest.map((f) => f.ticker).join(", ")}, together ${formatPercent(costliest.reduce((t, f) => t + f.shareOfFees, 0), 0)} of your fees)`}; a big cheap fund can cost more
         in dollars than a small expensive one. Expense ratios are the provider’s, refreshed about weekly, unless you typed one in.
       </p>
@@ -160,7 +160,7 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
   );
 }
 
-/** The rows of the Expense Ratio card: the scored fund-level ratio, then the fund-by-fund table shown for information. */
+/** The Expense Ratio card has ONE row: the scored fund-level ratio, with what you pay in each fund (biggest dollar fee first) inside it. */
 export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: number | null) => void): ComponentRow[] {
   const ok = r.availability === "ok";
   const settings = DEFAULT_EXPENSE_SETTINGS;
@@ -184,6 +184,13 @@ export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: 
             </div>
           ) : (
             r.reason && <p className="text-[12px] leading-snug text-muted-foreground">{r.reason}</p>
+          )}
+
+          {ok && r.funds.length > 0 && (
+            <div>
+              <SubHeading>What you pay in each fund</SubHeading>
+              <FundTable r={r} onOverride={onOverride} />
+            </div>
           )}
 
           {r.missing.length > 0 && (
@@ -226,16 +233,5 @@ export function expenseRows(r: ExpenseResult, onOverride: (ticker: string, pct: 
     },
   ];
 
-  if (ok && r.funds.length > 0) {
-    const top = r.funds[0];
-    rows.push({
-      id: "funds",
-      label: "Fund-by-fund fees",
-      valueText: `Costliest: ${top.ticker} ${formatCurrency(top.annualFee)}`,
-      score: null,
-      state: "info",
-      workings: <FundTable r={r} onOverride={onOverride} />,
-    });
-  }
   return rows;
 }

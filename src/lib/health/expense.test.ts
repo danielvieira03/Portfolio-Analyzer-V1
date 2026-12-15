@@ -213,6 +213,26 @@ describe("highlighting the costliest funds (by dollar fee, not by ratio)", () =>
   });
 });
 
+describe("the fund list is ordered by what each fund costs the portfolio in dollars", () => {
+  it("is strictly by dollar fee, highest first, even when a smaller fund has the highest expense ratio", () => {
+    const r = run(
+      [etf("HUGE", 200_000), etf("MIDDLE", 50_000), etf("TINY", 2_000), bond("BONDY", 120_000), alt("ALT", 10_000)],
+      { HUGE: fee(0.05), MIDDLE: fee(0.4), TINY: fee(1.5), BONDY: fee(0.12), ALT: fee(0.9) },
+    );
+    // dollar fees: MIDDLE 200, HUGE 100, BONDY 144, ALT 90, TINY 30  ->  MIDDLE, BONDY, HUGE, ALT, TINY
+    expect(r.funds.map((f) => f.ticker)).toEqual(["MIDDLE", "BONDY", "HUGE", "ALT", "TINY"]);
+    const fees = r.funds.map((f) => f.annualFee);
+    expect([...fees].sort((a, b) => b - a)).toEqual(fees);
+    // the highest EXPENSE RATIO (TINY, 1.5%) is last, because it costs the least in dollars
+    expect(Math.max(...r.funds.map((f) => f.ratioPct))).toBe(r.funds.find((f) => f.ticker === "TINY")?.ratioPct);
+    expect(r.funds[r.funds.length - 1].ticker).toBe("TINY");
+  });
+  it("ties in dollars are broken by ticker, so the order never jumps around", () => {
+    const r = run([etf("B", 1_000), etf("A", 1_000)], { A: fee(0.2), B: fee(0.2) });
+    expect(r.funds.map((f) => f.ticker)).toEqual(["A", "B"]);
+  });
+});
+
 describe("no fee drag projection, fund-level costs only", () => {
   it("the result carries no long-term projection (annual figures only)", () => {
     const r = run([etf("A", 10_000)], { A: fee(0.2) });
