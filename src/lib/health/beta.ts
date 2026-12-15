@@ -212,7 +212,7 @@ export function equityBeta(input: BetaInput, settings: BetaSettings = DEFAULT_BE
     portfolioBeta,
     deviation,
     headlineValue: portfolioBeta.toFixed(2),
-    headlineUnit: `portfolio beta vs market ${settings.market.toFixed(2)} · your target ${target.toFixed(2)}`,
+    headlineUnit: `equity beta vs market ${settings.market.toFixed(2)} · your target ${target.toFixed(2)}`,
     summary: betaSummary(portfolioBeta, settings.market),
     contributors,
     scenarios: scenariosFor(portfolioBeta, coveredValue, settings.scenarios),

@@ -223,7 +223,7 @@ describe("summary line (relative to the market, not the target)", () => {
   });
   it("the headline carries the target too", () => {
     const r = run([pos("A", 1000)], { A: rec(1.32) }, 0.7);
-    expect(r.headlineUnit).toBe("portfolio beta vs market 1.00 · your target 0.70");
+    expect(r.headlineUnit).toBe("equity beta vs market 1.00 · your target 0.70");
     expect(r.summary).toBe("Your equity holdings are about 32% more sensitive to market moves than the S&P 500.");
   });
 });
