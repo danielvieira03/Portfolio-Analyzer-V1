@@ -13,6 +13,8 @@ export interface MarketProfile {
   country: string | null;
   /** The provider's last-year dividend per share (0 = pays none), or null when it gave none. Used for the Income tab. */
   dividend?: number | null;
+  /** The provider's own beta (no time period is stated), or null when it gave none. A beta of exactly 0 is treated as "no data". Used by Portfolio Health. */
+  beta?: number | null;
   /** Funds only, and only when looked up for the Add form: the provider's own fund category ("Core Investment Grade Bond"). */
   category?: string | null;
 }
@@ -29,6 +31,8 @@ export function parseProfile(json: unknown): MarketProfile | null {
   const isEtf = r.isEtf === true || r.isFund === true;
   const country = str(r.country)?.toUpperCase() ?? null;
   const dividend = typeof r.lastDividend === "number" && Number.isFinite(r.lastDividend) && r.lastDividend >= 0 ? r.lastDividend : null;
+  // A beta of exactly 0 is how a provider often says "no data", and a real 0.000 is practically unheard of: never count it as a value.
+  const beta = typeof r.beta === "number" && Number.isFinite(r.beta) && r.beta !== 0 ? r.beta : null;
   return {
     name: str(r.companyName) ?? str(r.symbol) ?? "",
     price,
@@ -36,6 +40,7 @@ export function parseProfile(json: unknown): MarketProfile | null {
     isEtf,
     country: !isEtf && country && /^[A-Z]{2}$/.test(country) ? country : null,
     dividend,
+    beta,
   };
 }
 

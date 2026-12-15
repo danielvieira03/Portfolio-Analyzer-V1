@@ -24,6 +24,8 @@ export interface PricePlan {
     sector?: string;
     /** The profile's dividend per share, when it gave one. */
     dividend?: number;
+    /** Equities only: the provider's beta, or null when it answered with none. Saved by `applyPrices` on its own schedule. */
+    beta?: number | null;
   }[];
   /** Holdings the provider answered for but has no price: keep the manual price, flag it. */
   missing: string[];
@@ -41,6 +43,7 @@ export function planPriceUpdates(targets: PriceTarget[], profiles: Map<string, M
     const sector = t.assetClass === "Equities" && !t.sector && p ? equitySector(p) : null;
     if (p) plan.found.push({ id: t.id, price: p.price, ...(t.assetClass === "Equities" && p.country ? { country: p.country } : {}), ...(sector ? { sector } : {}),
       ...(typeof p.dividend === "number" ? { dividend: p.dividend } : {}),
+      ...(t.assetClass === "Equities" && p.beta !== undefined ? { beta: p.beta } : {}),
     });
     else plan.missing.push(t.id);
   }

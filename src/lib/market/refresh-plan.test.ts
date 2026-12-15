@@ -122,3 +122,18 @@ describe("planPriceUpdates: dividends", () => {
     expect(plan.found.map((f) => f.dividend)).toEqual([1.5, 0, undefined]);
   });
 });
+
+describe("planPriceUpdates: betas", () => {
+  const prof = (beta?: number | null) => ({ name: "n", price: 100, sector: null, isEtf: false, country: null, ...(beta === undefined ? {} : { beta }) });
+  it("passes along the beta of equities (stocks and equity funds), including 'answered with none'", () => {
+    const plan = planPriceUpdates(
+      [{ id: "a", ticker: "A", assetClass: "Equities" }, { id: "b", ticker: "B", assetClass: "Equities" }, { id: "c", ticker: "C", assetClass: "Equities" }],
+      new Map([["A", prof(1.2)], ["B", prof(null)], ["C", prof()]]),
+    );
+    expect(plan.found.map((f) => f.beta)).toEqual([1.2, null, undefined]);
+  });
+  it("leaves bond funds and alternatives alone (beta is only for equities)", () => {
+    const plan = planPriceUpdates([{ id: "b", ticker: "BND", assetClass: "Fixed Income" }, { id: "g", ticker: "GLD", assetClass: "Alternatives" }], new Map([["BND", prof(0.99)], ["GLD", prof(0.1)]]));
+    expect(plan.found.map((f) => f.beta)).toEqual([undefined, undefined]);
+  });
+});

@@ -48,6 +48,14 @@ const durationsSchema = z
 // Stocks Claude was asked the sector of, by ticker: when (so a stock it found nothing for is asked again only after a week).
 const triesSchema = z.record(z.string().min(1).max(12), isoTime).refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
 
+// Betas looked up from the market data, by ticker (Portfolio Health). Bounds are wide on purpose: a real beta is roughly -3 to 6.
+const betasSchema = z
+  .record(z.string().min(1).max(12), z.object({ beta: z.number().finite().min(-20).max(20).nullable(), checkedAt: isoTime }))
+  .refine((r) => Object.keys(r).length <= MAX_FUNDS, "Too many funds");
+
+// The visitor's Portfolio Health settings. Every field is optional, so an older save (or a backup) with none loads as "all defaults".
+const healthSettingsSchema = z.object({ targetBeta: z.number().finite().min(0).max(3).optional() });
+
 const storedHolding = z.object({
   id: z.string().min(1),
   ticker: z.string().min(1).max(12),
@@ -80,6 +88,9 @@ const storedDoc = z.object({
   durations: durationsSchema.catch({}),
   // Added after v1.4: older saved portfolios have none. Looked-up bookkeeping only: if damaged it is dropped, never the portfolio.
   sectorTries: triesSchema.catch({}),
+  // Added for Portfolio Health: older saved portfolios have none. Looked-up data and settings only: if damaged they are dropped, never the portfolio.
+  betas: betasSchema.catch({}),
+  healthSettings: healthSettingsSchema.catch({}),
 });
 
 /** Parse what the browser had saved. Returns null for anything missing, damaged or from an unknown version. */
@@ -106,6 +117,8 @@ const backupFile = z.object({
   etfBreakdowns: breakdownsSchema.catch({}),
   durations: durationsSchema.catch({}),
   sectorTries: triesSchema.catch({}),
+  betas: betasSchema.catch({}),
+  healthSettings: healthSettingsSchema.catch({}),
 });
 
 /** The text of a backup file for this portfolio. */
@@ -134,6 +147,8 @@ export function exportBackup(doc: PortfolioDoc, now: Date): string {
       etfBreakdowns: doc.etfBreakdowns,
       durations: doc.durations,
       sectorTries: doc.sectorTries,
+      betas: doc.betas,
+      healthSettings: doc.healthSettings,
     },
     null,
     2,
@@ -192,6 +207,8 @@ export function parseBackup(text: string, newId: () => string = () => globalThis
       etfBreakdowns: file.data.etfBreakdowns,
       durations: file.data.durations,
       sectorTries: file.data.sectorTries,
+      betas: file.data.betas,
+      healthSettings: file.data.healthSettings,
     },
   };
 }

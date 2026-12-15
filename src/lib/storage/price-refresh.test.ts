@@ -58,6 +58,21 @@ describe("runPriceRefresh", () => {
     expect(added().dividend).toBe(2);
   });
 
+  it("saves each equity's beta from the same lookup (no extra call), on the weekly schedule", async () => {
+    const store = setup();
+    const equities = store.getSnapshot().doc.holdings.filter((h) => h.assetClass === "Equities").map((h) => h.ticker);
+    const withBeta = (beta: number) => async () => ({ status: "ok" as const, profiles: Object.fromEntries(tickersOf(store).map((t) => [t, { ...profile(100), beta }])) });
+    const fetchPrices = vi.fn(withBeta(1.2));
+    await runPriceRefresh(true, { store, fetchPrices, now: () => now });
+    const saved = store.getSnapshot().doc.betas;
+    expect(Object.keys(saved).sort()).toEqual(equities.map((t) => t.toUpperCase()).sort()); // equities only, upper-case
+    expect(saved[equities[0].toUpperCase()]).toEqual({ beta: 1.2, checkedAt: now.toISOString() });
+    // two minutes later a different beta comes back: the saved one stays until it is a week old
+    await runPriceRefresh(true, { store, fetchPrices: vi.fn(withBeta(1.9)), now: () => new Date(now.getTime() + 120_000) });
+    expect(store.getSnapshot().doc.betas[equities[0].toUpperCase()].beta).toBe(1.2);
+    expect(fetchPrices).toHaveBeenCalledOnce(); // one profile lookup per ticker already covers beta
+  });
+
   it("refreshes when the last refresh is an hour old", async () => {
     const store = setup({ updatedAt: "2026-10-18T11:00:00.000Z" });
     const fetchPrices = vi.fn(async () => answer(store));

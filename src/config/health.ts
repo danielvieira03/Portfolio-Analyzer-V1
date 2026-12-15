@@ -60,6 +60,8 @@ export const BETA = {
   /** Presets for the "Target beta" setting. */
   presets: { conservative: 0.7, balanced: 1.0, growth: 1.2 },
   defaultTarget: 1.0,
+  /** The "Target beta" setting must be between these. */
+  targetRange: { min: 0, max: 3 },
   /** Score from the distance |portfolio beta - target|. Low beta is not automatically "good". */
   deviation: [{ x: 0.1, score: 100 }, { x: 0.3, score: 60 }, { x: 0.6, score: 0 }] satisfies Anchor[],
   /** Market moves for the equity-only scenario table. */

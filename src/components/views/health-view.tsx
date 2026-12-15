@@ -4,6 +4,7 @@ import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { ComponentScores, type ComponentRow } from "@/components/health/component-scores";
+import { betaRows } from "@/components/health/beta-card";
 import { DiversificationCoverage, diversificationRows } from "@/components/health/diversification-card";
 import { HealthGauge } from "@/components/health/health-gauge";
 import { HealthSkeleton } from "@/components/health/health-skeleton";
@@ -17,11 +18,14 @@ import { usePortfolio } from "@/components/providers/use-portfolio";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { BETA, EXPENSE, INCOME, METRIC_WEIGHTS, STATUS_LABEL, STATUS_THRESHOLDS } from "@/config/health";
+import { setTargetBetaInPortfolio } from "@/lib/storage/browser";
+import { equityBeta } from "@/lib/health/beta";
 import { diversification } from "@/lib/health/diversification";
 import { interpolate, roundScore, statusFor, weightedAverage, type Anchor } from "@/lib/health/scoring";
 
 // Diversification & Concentration is REAL (Step 1: calculated from the visitor's portfolio by `lib/health/diversification.ts`).
-// The other three cards below are still PLACEHOLDERS (marked "Preview"): the real metrics arrive in Steps 2-4 and the real overall
+// Equity Beta vs Market is REAL too (Step 2: the provider's betas, saved in the visitor's browser, in `lib/health/beta.ts`).
+// The other two cards below are still PLACEHOLDERS (marked "Preview"): the real metrics arrive in Steps 3-4 and the real overall
 // score in Step 5. The sample inputs are not read from the portfolio, but every score and status shown IS worked out with the real
 // scoring code and the real anchors from the config.
 interface SampleComponent {
@@ -50,15 +54,6 @@ interface SampleMetric {
 
 const SAMPLE: SampleMetric[] = [
   {
-    id: "beta",
-    title: "Equity Beta vs Market",
-    info: "How strongly your equity holdings move compared with the S&P 500 (market = 1.00).",
-    headline: { value: "1.32", unit: "portfolio beta vs market 1.00" },
-    summary: "Your equity holdings are about 32% more sensitive to market moves than the S&P 500.",
-    componentsHeading: "Score",
-    components: [{ id: "beta", name: "Distance from target beta", label: "Distance from your target beta (1.00)", value: 0.32, valueText: "0.32", anchors: BETA.deviation, anchorUnit: "|Beta − target|", explanation: "The gap between your portfolio's beta and your target beta. A low beta is not automatically rewarded.", weight: 1 }],
-  },
-  {
     id: "income",
     title: "Income Dependence",
     info: "How much of your income comes from just a few holdings.",
@@ -84,7 +79,7 @@ const SCORED = SAMPLE.map((m) => {
   const metricScore = weightedAverage(parts.map((p) => ({ id: p.id, score: p.score, weight: p.weight }))).score;
   return { ...m, parts, score: metricScore };
 });
-const CARD_IDS = ["diversification", ...SCORED.map((m) => m.id)];
+const CARD_IDS = ["diversification", "beta", ...SCORED.map((m) => m.id)];
 
 /** What one card needs, whether it is the real Diversification card or a placeholder. */
 interface CardModel {
@@ -106,7 +101,7 @@ export function HealthView() {
   const cards = useOpenCards(CARD_IDS);
 
   if (!state) return <HealthSkeleton />;
-  const { holdings, cash, etfBreakdowns, isDemoData } = state.doc;
+  const { holdings, cash, etfBreakdowns, betas, healthSettings, isDemoData } = state.doc;
   const subtitle = "How balanced, costly and income-dependent your portfolio is";
 
   if (holdings.length === 0) {
@@ -120,6 +115,9 @@ export function HealthView() {
 
   // Step 1: the real Diversification & Concentration metric.
   const div = diversification({ positions: holdings, cash, etfBreakdowns, benchmark: benchmark.weights });
+  // Step 2: the real Equity Beta metric, scored against the visitor's target beta.
+  const target = healthSettings.targetBeta ?? BETA.defaultTarget;
+  const beta = equityBeta({ positions: holdings, betas, target, now: new Date() });
   const models: CardModel[] = [
     {
       id: "diversification",
@@ -131,6 +129,23 @@ export function HealthView() {
       preview: false,
       rows: diversificationRows(div, benchmark.asOf),
       footer: <DiversificationCoverage result={div} />,
+    },
+    {
+      id: "beta",
+      title: "Equity Beta vs Market",
+      info: "How strongly your equity holdings move compared with the S&P 500 (market = 1.00), scored against the beta you want.",
+      headline: { value: beta.headlineValue, unit: beta.headlineUnit },
+      score: beta.score,
+      summary: beta.summary,
+      preview: false,
+      rows: betaRows(beta, setTargetBetaInPortfolio),
+      footer:
+        beta.availability === "ok" || beta.availability === "insufficient" ? (
+          <p>
+            Data coverage: beta covers {beta.coverage === null ? "–" : `${(beta.coverage * 100).toFixed(1)}%`} of your equity value.
+            {beta.excluded.length > 0 && ` No beta for: ${beta.excluded.map((e) => e.ticker).join(", ")}.`}
+          </p>
+        ) : undefined,
     },
     ...SCORED.map<CardModel>((m) => ({
       id: m.id,
@@ -199,7 +214,7 @@ export function HealthView() {
             </p>
             <Scoreboard rows={boardRows} onSelect={selectCard} />
             <p className="text-[12px] leading-snug text-muted-foreground">
-              Diversification is now calculated from your portfolio; the cards marked Preview still show placeholder numbers
+              Diversification and Equity Beta are now calculated from your portfolio; the cards marked Preview still show placeholder numbers
               until their steps are built, so this overall score is a preview too. Click a row to jump to its card.
             </p>
           </div>
