@@ -14,6 +14,7 @@ import {
 import { AI_ACCEPT_ATTR, IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/config/ai";
 import { holdingSchema } from "@/lib/holdings/schema";
 import { importIntoPortfolio } from "@/lib/storage/browser";
+import { refreshPrices } from "@/lib/storage/browser-refresh";
 import { hasSubtype } from "@/config/subtypes";
 import { fetchPricesAction } from "@/app/holdings/actions";
 import { lookupSectorsWithClaude, lookupSubtypesWithClaude, readWithClaude, reviewWithClaude } from "@/lib/ai/client";
@@ -313,6 +314,8 @@ function ImportBody({
       valid.push(parsed.data);
     }
     const res = importIntoPortfolio(mode, valid, view.cashAmount, "merge");
+    // Fill the new holdings' dividends, fund weights, betas and expense ratios now, not at the next timer refresh. Quiet on failure.
+    void refreshPrices(true).catch(() => {});
     const parts = [
       `${res.added} added`,
       res.merged ? `${res.merged} averaged into existing` : "",

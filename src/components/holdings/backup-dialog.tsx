@@ -14,6 +14,7 @@ import {
 import { exportBackup, parseBackup } from "@/lib/portfolio/document";
 import type { PortfolioDoc } from "@/lib/portfolio/ledger";
 import { getBrowserStore } from "@/lib/storage/browser";
+import { refreshPrices } from "@/lib/storage/browser-refresh";
 
 /** Backup button for the Holdings page: download the portfolio as a file, or restore one. */
 export function BackupDialog() {
@@ -81,6 +82,8 @@ function BackupBody({ close }: { close: () => void }) {
           <Button
             onClick={() => {
               getBrowserStore().replace(pending);
+              // A restored backup may lack data for some holdings (for example an older backup): fill it in now. Quiet on failure.
+              void refreshPrices(true).catch(() => {});
               close();
             }}
           >

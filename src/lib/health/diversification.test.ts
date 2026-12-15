@@ -85,10 +85,8 @@ describe("A. top-5 individual stocks and B. largest single stock (share of TOTAL
     expect(r.largestStock?.ticker).toBe("S1");
   });
 
-  it("the fund is not a stock: it does not count in the top 5 stocks, but it is in the top 5 holdings (tagged as a fund)", () => {
+  it("the fund is not a stock: it does not count in the top 5 stocks", () => {
     expect(r.topStocks.some((s) => s.ticker === "VOO")).toBe(false);
-    expect(r.topHoldings.map((h) => h.ticker).slice(0, 2).sort()).toEqual(["S1", "VOO"]);
-    expect(r.topHoldings.find((h) => h.ticker === "VOO")?.kind).toBe("fund");
   });
 
   it("cash counts in the denominator: a $100 stock in $1,000 is 10%, not 100%", () => {

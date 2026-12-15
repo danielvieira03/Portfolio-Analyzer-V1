@@ -164,7 +164,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         summary: expense.summary,
         dataCoveragePct: expense.coverage === null ? null : pct(expense.coverage),
         notScoredBecause: expense.reason ?? null,
-        costliestFunds: expense.funds.filter((f) => f.costliest).map((f) => ({ ticker: f.ticker, annualFeeDollars: money(f.annualFee), expenseRatioPct: f.ratioPct, shareOfTotalFeesPct: pct(f.shareOfFees), typedInByVisitor: f.manual })),
+        costliestFunds: expense.funds.slice(0, 3).map((f) => ({ ticker: f.ticker, annualFeeDollars: money(f.annualFee), expenseRatioPct: f.ratioPct, shareOfTotalFeesPct: pct(f.shareOfFees), typedInByVisitor: f.manual })),
         fundsWithoutExpenseRatio: expense.missing.map((m) => m.ticker),
       },
     },
