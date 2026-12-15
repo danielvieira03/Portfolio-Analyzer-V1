@@ -1,10 +1,11 @@
 "use client";
 
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EXPENSE } from "@/config/health";
-import { DEFAULT_EXPENSE_SETTINGS, type ExpenseResult, type FundFee } from "@/lib/health/expense";
+import { DEFAULT_EXPENSE_SETTINGS, firstDirection, sortFunds, type ExpenseResult, type FundFee, type FundSortKey, type SortDirection } from "@/lib/health/expense";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
@@ -99,7 +100,32 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 
 function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: string, pct: number | null) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
+  // Starts as the result's own order: biggest dollar fee first. Clicking a heading sorts by it (highest first, then flips).
+  const [sort, setSort] = useState<{ key: FundSortKey; dir: SortDirection }>({ key: "fee", dir: "desc" });
+  const sorted = sortFunds(r.funds, sort.key, sort.dir);
   const costliest = r.funds.filter((f) => f.costliest);
+  const choose = (key: FundSortKey) => setSort((prev) => (prev.key === key ? { key, dir: prev.dir === "desc" ? "asc" : "desc" } : { key, dir: firstDirection(key) }));
+
+  const heading = (key: FundSortKey, label: string, align: "left" | "right") => {
+    const active = sort.key === key;
+    return (
+      <th className={cn("pb-1 font-medium", align === "right" ? "text-right" : "pl-2 text-left")} aria-sort={active ? (sort.dir === "desc" ? "descending" : "ascending") : "none"}>
+        <button
+          type="button"
+          onClick={() => choose(key)}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            active ? "text-foreground" : "text-muted-foreground",
+            align === "right" && "justify-end",
+          )}
+        >
+          {label}
+          {/* The arrow sits right after the name; an invisible spare keeps the headings from shifting when it appears. */}
+          {active ? (sort.dir === "desc" ? <ArrowDown className="size-3" aria-hidden /> : <ArrowUp className="size-3" aria-hidden />) : <span className="size-3" aria-hidden />}
+        </button>
+      </th>
+    );
+  };
   const row = (f: FundFee) => (
     <>
       <tr className={cn("border-t", f.costliest && "bg-primary/5")}>
@@ -139,21 +165,24 @@ function FundTable({ r, onOverride }: { r: ExpenseResult; onOverride: (ticker: s
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] text-[12px]">
           <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="pb-1 pl-2 font-medium">Fund</th>
-              <th className="pb-1 text-right font-medium">Market value</th>
-              <th className="pb-1 text-right font-medium">Expense ratio</th>
-              <th className="pb-1 text-right font-medium" aria-sort="descending">Annual fee ↓</th>
-              <th className="pb-1 text-right font-medium">Share of total fees</th>
+            <tr className="text-muted-foreground">
+              {heading("fund", "Fund", "left")}
+              {heading("value", "Market value", "right")}
+              {heading("ratio", "Expense ratio", "right")}
+              {heading("fee", "Annual fee", "right")}
+              {heading("share", "Share of total fees", "right")}
               <th className="pb-1 pr-2" aria-hidden />
             </tr>
           </thead>
-          <tbody>{r.funds.map((f) => <Fragment key={f.ticker}>{row(f)}</Fragment>)}</tbody>
+          <tbody>{sorted.map((f) => <Fragment key={f.ticker}>{row(f)}</Fragment>)}</tbody>
         </table>
       </div>
       <p className="text-[12px] leading-snug text-muted-foreground">
-        Sorted by annual fee in dollars, highest first (not by each fund’s own expense ratio): annual fee = market value × expense ratio. The {costliest.length} costliest funds in dollars are highlighted
-        {costliest.length > 0 && ` (${costliest.map((f) => f.ticker).join(", ")}, together ${formatPercent(costliest.reduce((t, f) => t + f.shareOfFees, 0), 0)} of your fees)`}; a big cheap fund can cost more
+        {sort.key === "fee" && sort.dir === "desc"
+          ? "Sorted by annual fee in dollars, highest first (not by each fund’s own expense ratio): annual fee = market value × expense ratio. "
+          : "Click a column heading to sort by it, and again to flip the order. Annual fee = market value × expense ratio. "}
+        The {costliest.length} costliest funds in dollars are tagged
+        {costliest.length > 0 && ` (${costliest.map((f) => f.ticker).join(", ")}, together ${formatPercent(costliest.reduce((t, f) => t + f.shareOfFees, 0), 0)} of your fees)`}, whatever the sort; a big cheap fund can cost more
         in dollars than a small expensive one. Expense ratios are the provider’s, refreshed about weekly, unless you typed one in.
       </p>
     </div>

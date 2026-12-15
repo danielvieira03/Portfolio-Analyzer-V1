@@ -191,3 +191,24 @@ export function expenseRatio(input: ExpenseInput, settings: ExpenseSettings = DE
     summary: `Your funds charge about ${pct2(fundSleevePct)} a year on average, which is ${costWord(fundSleevePct, settings.fundSleeve)}.`,
   };
 }
+
+export type FundSortKey = "fund" | "value" | "ratio" | "fee" | "share";
+export type SortDirection = "desc" | "asc";
+
+/** The direction a column starts in when it is clicked: text A to Z, numbers highest first. */
+export const firstDirection = (key: FundSortKey): SortDirection => (key === "fund" ? "asc" : "desc");
+
+/**
+ * The fund list in the order the visitor picked (the table's column headings). Ties are broken by ticker, so the order never jumps around.
+ * Returns a new list; the result's own `funds` order (biggest dollar fee first) is left alone.
+ */
+export function sortFunds(funds: readonly FundFee[], key: FundSortKey, dir: SortDirection): FundFee[] {
+  const pick = (f: FundFee): number | string => (key === "fund" ? f.ticker : key === "value" ? f.value : key === "ratio" ? f.ratioPct : key === "fee" ? f.annualFee : f.shareOfFees);
+  const sign = dir === "asc" ? 1 : -1;
+  return [...funds].sort((a, b) => {
+    const x = pick(a);
+    const y = pick(b);
+    const c = typeof x === "string" && typeof y === "string" ? x.localeCompare(y) : (x as number) - (y as number);
+    return c !== 0 ? sign * c : a.ticker.localeCompare(b.ticker);
+  });
+}

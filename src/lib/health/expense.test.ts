@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costWord, expenseRatio, type ExpenseResult } from "./expense";
+import { costWord, expenseRatio, firstDirection, sortFunds, type ExpenseResult } from "./expense";
 import { EXPENSE } from "@/config/health";
 import type { ExpenseRecord, HoldingClass, Position } from "@/lib/portfolio/types";
 
@@ -230,6 +230,46 @@ describe("the fund list is ordered by what each fund costs the portfolio in doll
   it("ties in dollars are broken by ticker, so the order never jumps around", () => {
     const r = run([etf("B", 1_000), etf("A", 1_000)], { A: fee(0.2), B: fee(0.2) });
     expect(r.funds.map((f) => f.ticker)).toEqual(["A", "B"]);
+  });
+});
+
+describe("sorting the fund list by a column (the table headings)", () => {
+  // value / ratio / fee: BIG 100,000 @ 0.05% = $50 | MID 20,000 @ 0.40% = $80 | SMALL 2,000 @ 1.00% = $20
+  const r = run([etf("BIG", 100_000), etf("MID", 20_000), etf("SMALL", 2_000)], { BIG: fee(0.05), MID: fee(0.4), SMALL: fee(1.0) });
+  const order = (key: Parameters<typeof sortFunds>[1], dir: Parameters<typeof sortFunds>[2]) => sortFunds(r.funds, key, dir).map((f) => f.ticker);
+
+  it("market value: highest first, then lowest first", () => {
+    expect(order("value", "desc")).toEqual(["BIG", "MID", "SMALL"]);
+    expect(order("value", "asc")).toEqual(["SMALL", "MID", "BIG"]);
+  });
+  it("annual fee: highest dollar fee first, then lowest first", () => {
+    expect(order("fee", "desc")).toEqual(["MID", "BIG", "SMALL"]);
+    expect(order("fee", "asc")).toEqual(["SMALL", "BIG", "MID"]);
+  });
+  it("expense ratio: the fund with the highest ratio first, then lowest first (a different order from the dollar fee)", () => {
+    expect(order("ratio", "desc")).toEqual(["SMALL", "MID", "BIG"]);
+    expect(order("ratio", "asc")).toEqual(["BIG", "MID", "SMALL"]);
+  });
+  it("share of fees follows the dollar fee", () => {
+    expect(order("share", "desc")).toEqual(["MID", "BIG", "SMALL"]);
+  });
+  it("fund: alphabetical by ticker", () => {
+    expect(order("fund", "asc")).toEqual(["BIG", "MID", "SMALL"]);
+    expect(order("fund", "desc")).toEqual(["SMALL", "MID", "BIG"]);
+  });
+  it("a column starts highest first (text starts A to Z), and ties are broken by ticker", () => {
+    expect(firstDirection("value")).toBe("desc");
+    expect(firstDirection("fee")).toBe("desc");
+    expect(firstDirection("ratio")).toBe("desc");
+    expect(firstDirection("fund")).toBe("asc");
+    const tie = run([etf("B", 1_000), etf("A", 1_000)], { A: fee(0.2), B: fee(0.2) });
+    expect(sortFunds(tie.funds, "fee", "desc").map((f) => f.ticker)).toEqual(["A", "B"]);
+    expect(sortFunds(tie.funds, "fee", "asc").map((f) => f.ticker)).toEqual(["A", "B"]);
+  });
+  it("does not change the list it is given", () => {
+    const before = r.funds.map((f) => f.ticker);
+    sortFunds(r.funds, "ratio", "asc");
+    expect(r.funds.map((f) => f.ticker)).toEqual(before);
   });
 });
 
