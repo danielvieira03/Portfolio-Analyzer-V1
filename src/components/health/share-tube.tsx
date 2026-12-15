@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
 
 export interface TubeSegment {
@@ -33,8 +34,11 @@ function useWidth<T extends HTMLElement>() {
 const labelPx = (text: string) => text.length * 7.4 + 6;
 /** The amount above the amber part is about this wide; if the amber part is narrower, the amount starts at the left edge instead. */
 const AMOUNT_PX = 64;
-/** Half the width of the hover box, so it can be kept inside the tube's edges. */
+/** Half the width of the hover box, so it can be kept inside the window's edges. */
 const TIP_HALF_PX = 120;
+/** How far below the pointer the hover box starts, and roughly how tall it is (to know when to open it above instead). */
+const TIP_DROP_PX = 18;
+const TIP_HEIGHT_PX = 96;
 
 /**
  * A tube that stands for the whole (all the income, or the whole portfolio). The listed holdings fill the share they provide, side by
@@ -64,13 +68,14 @@ export function ShareTube({
   const hasOther = fill < 0.9995;
   // The amber amount and the total share one line unless the amber part reaches nearly the end of the tube.
   const crowded = fill > 0.8;
-  const [shown, setShown] = useState<{ index: number; closing: boolean } | null>(null);
+  const [shown, setShown] = useState<{ index: number; closing: boolean; x: number; y: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  const enter = (index: number) => {
+  const enter = (index: number, e: React.MouseEvent) => {
     if (timer.current) clearTimeout(timer.current);
-    setShown({ index, closing: false });
+    setShown({ index, closing: false, x: e.clientX, y: e.clientY });
   };
+  const move = (e: React.MouseEvent) => setShown((s) => (s && !s.closing ? { ...s, x: e.clientX, y: e.clientY } : s));
   // The box fades out when the mouse leaves; it is removed once the fade has finished.
   const leave = () => {
     setShown((s) => (s ? { ...s, closing: true } : s));
@@ -79,7 +84,6 @@ export function ShareTube({
   };
   const widthOfShare = (share: number) => Math.max(share, 0.008);
   const tip = shown ? segments[shown.index] : null;
-  const tipCentre = shown ? segments.slice(0, shown.index).reduce((t, s) => t + widthOfShare(s.share), 0) + widthOfShare(segments[shown.index].share) / 2 : 0;
 
   const fits = (share: number, text: string) => width > 0 && share * width >= labelPx(text);
   const filledLeftAligned = width > 0 && fill * width < AMOUNT_PX;
@@ -103,7 +107,8 @@ export function ShareTube({
         {segments.map((s, i) => (
           <span
             key={s.key}
-            onMouseEnter={() => enter(i)}
+            onMouseEnter={(e) => enter(i, e)}
+            onMouseMove={move}
             onMouseLeave={leave}
             className={`h-full shrink-0 bg-chart-1 ${i > 0 ? "border-l-2 border-l-background" : ""}`}
             style={{ width: `${widthOfShare(s.share) * 100}%` }}
@@ -118,20 +123,31 @@ export function ShareTube({
         ))}
         {hasOther && <span className="min-w-0 flex-1 whitespace-nowrap text-center text-muted-foreground">{fits(1 - fill, otherLabel) ? otherLabel : ""}</span>}
       </div>
-      {tip && shown && (
-        <div className="pointer-events-none absolute bottom-full z-50 mb-1" style={{ left: width > 0 ? Math.min(Math.max(tipCentre * width, TIP_HALF_PX), Math.max(width - TIP_HALF_PX, TIP_HALF_PX)) : `${tipCentre * 100}%`, transform: "translateX(-50%)" }}>
-          {/* Fades in while drifting up a few pixels, and fades out when the mouse leaves (as on the Dashboard donuts); skipped for people who prefer less motion. */}
+      {tip && shown && typeof document !== "undefined" &&
+        // Drawn on the page itself (not inside the card) so the card's edges can never cut it off, and placed just below the pointer
+        // (above it only when there is no room below), kept inside the window's left and right edges.
+        createPortal(
           <div
-            key={shown.index}
-            className={shown.closing ? "animate-out fade-out-0 fill-mode-forwards duration-150 motion-reduce:animate-none" : "animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"}
+            className="pointer-events-none fixed z-50"
+            style={{
+              left: Math.min(Math.max(shown.x, TIP_HALF_PX + 8), Math.max(window.innerWidth - TIP_HALF_PX - 8, TIP_HALF_PX + 8)),
+              top: shown.y + TIP_DROP_PX + TIP_HEIGHT_PX > window.innerHeight ? shown.y - TIP_DROP_PX - TIP_HEIGHT_PX : shown.y + TIP_DROP_PX,
+              transform: "translateX(-50%)",
+            }}
           >
-            <ChartTooltipBox title={tip.tip.symbol}>
-              <p className="max-w-56 leading-snug text-muted-foreground">{tip.tip.name}</p>
-              <ChartTooltipRow label={tip.tip.valueLabel} value={tip.tip.value} />
-            </ChartTooltipBox>
-          </div>
-        </div>
-      )}
+            {/* Fades in while drifting down a few pixels, and fades out when the mouse leaves (as on the Dashboard donuts); skipped for people who prefer less motion. */}
+            <div
+              key={shown.index}
+              className={shown.closing ? "animate-out fade-out-0 fill-mode-forwards duration-150 motion-reduce:animate-none" : "animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"}
+            >
+              <ChartTooltipBox title={tip.tip.symbol}>
+                <p className="max-w-56 leading-snug text-muted-foreground">{tip.tip.name}</p>
+                <ChartTooltipRow label={tip.tip.valueLabel} value={tip.tip.value} />
+              </ChartTooltipBox>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
