@@ -4,9 +4,9 @@ import { Bar, BarChart, Cell, CartesianGrid, ReferenceLine, ResponsiveContainer,
 import { ChartTooltipBox, ChartTooltipRow } from "@/components/charts/chart-tooltip";
 import { DEFAULT_DIVERSIFICATION_SETTINGS, type DiversificationSettings, type ComponentResult, type DiversificationResult, type SectorOverweightRow, type WeightedHolding } from "@/lib/health/diversification";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { ComponentRow } from "./component-scores";
 import { HowCalculated } from "./how-calculated";
+import { ShareTube } from "./share-tube";
 
 const OVER = "var(--chart-1)";
 const UNDER = "var(--chart-2)";
@@ -14,32 +14,6 @@ const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
 
 function SubHeading({ children }: { children: React.ReactNode }) {
   return <h4 className="label-caps mb-1.5">{children}</h4>;
-}
-
-/** A horizontal bar per holding: its share of the whole portfolio. Funds and alternatives are tagged, so "a big fund" is never mistaken for "a big stock". */
-function HoldingBars({ holdings }: { holdings: readonly WeightedHolding[] }) {
-  const max = Math.max(...holdings.map((h) => h.weight), 0.0001);
-  return (
-    <ul className="space-y-1.5">
-      {holdings.map((h) => (
-        <li key={h.ticker} className="grid grid-cols-[minmax(0,12rem)_1fr_4.5rem] items-center gap-3 text-[12px] sm:grid-cols-[minmax(0,16rem)_1fr_4.5rem]">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="font-mono font-medium">{h.ticker}</span>
-            <span className="truncate text-muted-foreground">{h.name}</span>
-            {h.kind !== "stock" && (
-              <span className="shrink-0 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                {h.kind === "fund" ? "diversified fund" : "alternative"}
-              </span>
-            )}
-          </span>
-          <span className="h-2 rounded-[2px] bg-foreground/10" aria-hidden>
-            <span className={cn("block h-full rounded-[2px]", h.kind === "stock" ? "bg-chart-1" : "bg-chart-3")} style={{ width: `${(h.weight / max) * 100}%` }} />
-          </span>
-          <span className="text-right font-mono tabular-nums">{formatPercent(h.weight, 1)}</span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** Over / underweight vs the S&P 500, in percentage points, for each sector of the equity part of the portfolio. */
@@ -89,6 +63,35 @@ function SectorChart({ rows, asOf }: { rows: readonly SectorOverweightRow[]; asO
   );
 }
 
+/** The top individual stocks as a tube that stands for the whole portfolio (cash included), each stock filling its own share (see `ShareTube`). */
+function TopStocksTube({ stocks }: { stocks: readonly WeightedHolding[] }) {
+  const together = stocks.reduce((t, h) => t + h.weight, 0);
+  return (
+    <div>
+      <SubHeading>Your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`}</SubHeading>
+      <div className="mt-3">
+        <ShareTube
+          segments={stocks.map((h) => ({ key: h.ticker, label: h.ticker, share: h.weight, title: `${h.ticker} ${h.name}: ${formatPercent(h.weight, 1)} of your portfolio (${formatCurrency(h.value)})` }))}
+          filledLabel={<span className="font-mono font-semibold tabular-nums">{formatPercent(together, 1)}</span>}
+          totalLabel={
+            <>
+              <span className="font-mono font-semibold tabular-nums">100%</span> <span className="text-muted-foreground">of your portfolio</span>
+            </>
+          }
+          otherLabel="Rest of your portfolio"
+        />
+      </div>
+      <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
+        {stocks.map((h) => `${h.ticker} ${formatPercent(h.weight, 1)}`).join(" · ")}
+      </p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+        The tube is your whole portfolio, cash included. The filled part is your {stocks.length === 1 ? "largest individual stock" : `${stocks.length} largest individual stocks`} ({formatPercent(together, 1)}), and each divider marks where one stock ends
+        and the next begins. Only individual stocks are counted here: funds are never treated as stock concentration.
+      </p>
+    </div>
+  );
+}
+
 const unavailable = (c: ComponentResult) => (c.applicable ? null : <p className="text-[12px] leading-snug text-muted-foreground">{c.reason}</p>);
 
 function workingsFor(c: ComponentResult, anchors: ComponentResultAnchors, unit: string, explanation: string) {
@@ -126,16 +129,7 @@ export function diversificationRows(r: DiversificationResult, benchmarkAsOf: str
       state: stateOf(a),
       workings: (
         <div className="space-y-4">
-          {r.topStocks.length > 0 && (
-            <div>
-              <SubHeading>Your {r.topStocks.length === 1 ? "largest individual stock" : `${r.topStocks.length} largest individual stocks`}</SubHeading>
-              <HoldingBars holdings={r.topStocks} />
-              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-                Together {formatPercent(r.topStocks.reduce((t, h) => t + h.weight, 0), 1)} of your portfolio. Weights are shares of your whole portfolio, cash included. Only individual stocks are counted here: funds are never treated as stock
-                concentration.
-              </p>
-            </div>
-          )}
+          {r.topStocks.length > 0 && <TopStocksTube stocks={r.topStocks} />}
           {unavailable(a)}
         </div>
       ),
