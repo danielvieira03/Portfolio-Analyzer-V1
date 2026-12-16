@@ -1,6 +1,6 @@
 "use client";
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import type { CountryExposure, CountryHolding, CountryRow } from "@/lib/portfolio/country-exposure";
 import { fundDataNote } from "@/lib/portfolio/exposure-notes";
@@ -25,9 +25,6 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
           <>
             <DialogHeader>
               <DialogTitle>{row.name}</DialogTitle>
-              <DialogDescription>
-                {formatPercent(row.weight, 2)} of the holdings that have a country · {formatCurrency(row.value)} · {formatPercent(row.portfolioWeight, 2)} of your whole portfolio (cash included)
-              </DialogDescription>
             </DialogHeader>
 
             <div className="overflow-x-auto">
@@ -65,10 +62,6 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
             </div>
 
             <div className="space-y-1 text-[11px] leading-snug text-muted-foreground">
-              <p>
-                &ldquo;In its own fund&rdquo; is the share of that holding that sits in {row.name}. A stock counts fully in the country where its company is based. &ldquo;Share of your holdings&rdquo; is on the same basis as the list:
-                the holdings that have a country add up to 100%.
-              </p>
               {exposure.withoutData.length > 0 && (
                 <p>
                   Not counted anywhere because no country data is available: {exposure.withoutData.map((f) => f.ticker).join(", ")}. {note}
