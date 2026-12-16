@@ -10,6 +10,7 @@ import { exposureOpacity } from "@/lib/map/shade";
 import type { WorldMap } from "@/lib/map/world";
 import type { CountryExposure } from "@/lib/portfolio/country-exposure";
 import { fundDataNote, unclassifiedNote } from "@/lib/portfolio/exposure-notes";
+import { CountryHoldingsDialog } from "./country-holdings-dialog";
 
 /** Countries listed beside the map until the visitor asks for the full list. */
 const COUNTRY_LIST_TOP = 10;
@@ -49,10 +50,13 @@ export function CountryExposureCard({ exposure }: { exposure: CountryExposure })
   const boxRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // The country whose holdings are shown in the window (its ISO code), or null.
+  const [selected, setSelected] = useState<string | null>(null);
 
   const rows = exposure.rows;
   const listed = showAll ? rows : rows.slice(0, COUNTRY_LIST_TOP);
   const byCode = new Map(rows.map((r) => [r.code, r]));
+  const selectedRow = selected ? (byCode.get(selected) ?? null) : null;
   const maxWeight = rows[0]?.weight ?? 0;
   const drawn = new Set(world?.countries.map((c) => c.code).filter(Boolean));
   const notDrawn = world ? rows.filter((r) => !drawn.has(r.code)) : [];
@@ -95,11 +99,12 @@ export function CountryExposureCard({ exposure }: { exposure: CountryExposure })
                         key={c.code ?? c.name}
                         d={c.d}
                         data-code={c.code ?? undefined}
-                        style={opacity > 0 ? { fill: "var(--primary)", fillOpacity: opacity } : { fill: "var(--accent)" }}
+                        style={opacity > 0 ? { fill: "var(--primary)", fillOpacity: opacity, cursor: "pointer" } : { fill: "var(--accent)" }}
                         stroke="var(--panel)"
                         strokeWidth={0.6}
                         onPointerEnter={(e) => track(i, e)}
                         onPointerMove={(e) => track(i, e)}
+                        onClick={row ? () => setSelected(row.code) : undefined}
                       />
                     );
                   })}
@@ -122,6 +127,7 @@ export function CountryExposureCard({ exposure }: { exposure: CountryExposure })
                   <p className="num !text-left text-muted-foreground">
                     {hoveredRow ? formatPercent(hoveredRow.weight, 2) : "No exposure"}
                   </p>
+                  {hoveredRow && <p className="text-[11px] text-muted-foreground">Click to see holdings</p>}
                 </div>
               )}
             </div>
@@ -134,14 +140,21 @@ export function CountryExposureCard({ exposure }: { exposure: CountryExposure })
             </div>
             <ul className={showAll ? "max-h-72 overflow-y-auto pr-1 xl:max-h-[22rem]" : undefined}>
               {listed.map((r) => (
-                <li key={r.code} className="flex items-center gap-2 border-b border-border/50 py-1.5 last:border-0">
-                  <span
-                    className="size-2.5 shrink-0 rounded-sm bg-primary"
-                    style={{ opacity: exposureOpacity(r.weight, maxWeight) }}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                  <Num className="font-medium">{formatPercent(r.weight, 2)}</Num>
+                <li key={r.code} className="border-b border-border/50 last:border-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(r.code)}
+                    aria-label={`${r.name}, ${formatPercent(r.weight, 2)}. Show the holdings with exposure to ${r.name}`}
+                    className="flex w-full items-center gap-2 rounded-sm px-1 py-1.5 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span
+                      className="size-2.5 shrink-0 rounded-sm bg-primary"
+                      style={{ opacity: exposureOpacity(r.weight, maxWeight) }}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                    <Num className="font-medium">{formatPercent(r.weight, 2)}</Num>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -153,9 +166,10 @@ export function CountryExposureCard({ exposure }: { exposure: CountryExposure })
           </div>
         </div>
       )}
+      <CountryHoldingsDialog row={selectedRow} exposure={exposure} onClose={() => setSelected(null)} />
       <p className="mt-3 text-[11px] text-muted-foreground">
-        Equity and Fixed Income included, Alternatives are not. Stocks by country of company headquarters; ETFs and bond
-        funds split by their country weights.
+        Equities, Fixed Income and Alternatives included. Stocks by country of company headquarters; ETFs, bond funds and
+        alternatives split by their country weights. Click a country to see the holdings behind it.
         {` ${[unclassifiedNote(exposure.unclassified.weight, "country"), fundDataNote(exposure.oldestBreakdown, exposure.fundsWithoutData)].filter(Boolean).join(" ")}`}
         {notDrawn.length > 0 && ` Too small to draw at this map size: ${notDrawn.map((r) => r.name).join(", ")}.`}
       </p>

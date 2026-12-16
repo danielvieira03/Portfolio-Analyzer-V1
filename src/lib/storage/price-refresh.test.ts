@@ -187,7 +187,7 @@ describe("onceAtATime", () => {
 describe("runPriceRefresh: fund breakdowns", () => {
   const bd = (updatedAt = now.toISOString()) => ({ sectors: [{ name: "Energy", weight: 1 }], countries: [{ code: "US", weight: 1 }], updatedAt, status: "ok" as const, mapping: BREAKDOWN_MAPPING_VERSION });
   const funds = (store: ReturnType<typeof setup>) =>
-    store.getSnapshot().doc.holdings.filter((h) => h.assetClass === "Fixed Income" || h.sector === "Diversified").map((h) => h.ticker);
+    store.getSnapshot().doc.holdings.filter((h) => h.assetClass === "Fixed Income" || h.assetClass === "Alternatives" || h.sector === "Diversified").map((h) => h.ticker);
 
   it("looks up only the funds that are due (once per week) and saves the answers", async () => {
     const store = setup();
@@ -198,6 +198,7 @@ describe("runPriceRefresh: fund breakdowns", () => {
     const byTicker = Object.fromEntries(fetchBreakdowns.mock.calls[0][0].map((f) => [f.ticker, f.sectors]));
     expect(byTicker.VOO).toBe(true); // equity ETF: sectors and countries
     expect(byTicker.BND).toBe(false); // bond fund: countries only
+    expect(byTicker.GLD).toBe(false); // alternative: countries only (1 call)
     expect(Object.keys(store.getSnapshot().doc.etfBreakdowns).sort()).toEqual(funds(store).map((t) => t.toUpperCase()).sort());
     expect(store.getSnapshot().doc.isDemoData).toBe(true);
 

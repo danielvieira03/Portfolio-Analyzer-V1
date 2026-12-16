@@ -68,7 +68,7 @@ export function DashboardView() {
         </div>
       </div>
       <TopHoldings holdings={topHoldings(positions, cash, 5)} />
-      <CountryExposureCard exposure={countryExposure(positions, etfBreakdowns)} />
+      <CountryExposureCard exposure={countryExposure(positions, etfBreakdowns, cash)} />
     </div>
   );
 }

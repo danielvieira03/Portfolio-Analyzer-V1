@@ -40,7 +40,7 @@ describe("lookThroughExposure", () => {
 
   it("counts individual stocks 100% to their own sector and country", () => {
     const x = lookThroughExposure([pos("AAPL", 500, { sector: "Information Technology", country: "US" }), pos("ASML", 500, { sector: "Information Technology", country: "NL" })], {});
-    expect(x.sector.rows).toEqual([{ key: "Information Technology", label: "Information Technology", value: 1000, weight: 1 }]);
+    expect(x.sector.rows).toMatchObject([{ key: "Information Technology", label: "Information Technology", value: 1000, weight: 1 }]);
     expect(x.country.rows.map((r) => r.key)).toEqual(["NL", "US"]);
   });
 
@@ -105,17 +105,25 @@ describe("lookThroughExposure", () => {
     expect(val(x.country.rows, "CA")).toBeCloseTo(100);
   });
 
-  it("a bond fund with no data is Unclassified in the country view, not in sectors; alternatives are out unless asked", () => {
+  it("a bond fund or an alternative with no data is Unclassified in the country view (listed by name), and neither is in the sector view", () => {
     const bond = pos("XBD", 400, { assetClass: "Fixed Income" });
     const gold = pos("GLD", 500, { assetClass: "Alternatives" });
     const x = lookThroughExposure([bond, gold], {});
     expect(x.sector.total).toBe(0);
-    expect(x.country.total).toBe(400);
-    expect(x.country.unclassified.value).toBe(400);
-    expect(x.country.fundsWithoutData).toBe(1);
-    const all = lookThroughExposure([bond, gold], {}, { countryClasses: ["Equities", "Fixed Income", "Alternatives"], sectorClasses: ["Alternatives"] });
-    expect(all.country.total).toBe(900);
-    expect(all.sector.total).toBe(500);
+    expect(x.country.total).toBe(900);
+    expect(x.country.unclassified.value).toBe(900);
+    expect(x.country.fundsWithoutData).toBe(2);
+    expect(x.country.withoutData.map((f) => [f.ticker, f.value])).toEqual([["GLD", 500], ["XBD", 400]]);
+    const bondsOnly = lookThroughExposure([bond, gold], {}, { countryClasses: ["Equities", "Fixed Income"], sectorClasses: ["Alternatives"] });
+    expect(bondsOnly.country.total).toBe(400); // the scope can still be narrowed through the options
+    expect(bondsOnly.sector.total).toBe(500);
+  });
+
+  it("an alternative with country weights is split like any fund", () => {
+    const reit = pos("VNQI", 1000, { assetClass: "Alternatives" });
+    const x = lookThroughExposure([reit], { VNQI: bd([], [["JP", 0.4], ["AU", 0.6]]) });
+    expect(x.country.rows.map((r) => [r.key, Math.round(r.value)])).toEqual([["AU", 600], ["JP", 400]]);
+    expect(x.sector.total).toBe(0);
   });
 
   it("finds breakdowns by upper-case ticker and reports the oldest one used", () => {
@@ -131,7 +139,7 @@ describe("lookThroughExposure", () => {
     const x = lookThroughExposure([etf("F", 1000)], { F: bd([["Energy", 0.2], ["Utilities", 0.8]], []) });
     expect(x.sector.rows.map((r) => r.key)).toEqual(["Utilities", "Energy"]);
     const empty = lookThroughExposure([], {});
-    expect(empty.sector).toEqual({ total: 0, classified: 0, unclassified: { value: 0, weight: 0 }, rows: [], fundsWithoutData: 0, oldestBreakdown: null });
+    expect(empty.sector).toEqual({ total: 0, classified: 0, unclassified: { value: 0, weight: 0 }, rows: [], fundsWithoutData: 0, withoutData: [], oldestBreakdown: null });
   });
 });
 
@@ -188,5 +196,32 @@ describe("lookThroughExposure: duration contributions", () => {
   it("takes the weights from the funds that have a duration only", () => {
     const d = lookThroughExposure([bond("A", 60_000), bond("B", 40_000), bond("C", 100_000)], {}, { durations: { A: 2, B: 7 } }).duration;
     expect(d.rows.map((r) => r.weight)).toEqual([expect.closeTo(0.6), expect.closeTo(0.4)]);
+  });
+});
+
+describe("lookThroughExposure: the holdings behind each row", () => {
+  it("lists each holding with what it puts in the country, and they add up to the row", () => {
+    const x = lookThroughExposure(
+      [pos("ASML", 1000, { sector: "Information Technology", country: "NL" }), etf("VXUS", 2000), pos("GLD", 500, { assetClass: "Alternatives" })],
+      { VXUS: bd([], [["NL", 0.25], ["JP", 0.75]]), GLD: bd([], [], { status: "none" }) },
+    );
+    const nl = x.country.rows.find((r) => r.key === "NL")!;
+    expect(nl.contributors.map((c) => [c.ticker, c.kind, c.fraction, Math.round(c.value)])).toEqual([["ASML", "stock", 1, 1000], ["VXUS", "fund", 0.25, 500]]);
+    expect(nl.contributors.reduce((t, c) => t + c.value, 0)).toBeCloseTo(nl.value, 8);
+    expect(nl.contributors[1].holdingValue).toBe(2000);
+    // every row adds up, and the fund with no data is not in any row
+    for (const row of x.country.rows) expect(row.contributors.reduce((t, c) => t + c.value, 0)).toBeCloseTo(row.value, 8);
+    expect(x.country.rows.flatMap((r) => r.contributors).some((c) => c.ticker === "GLD")).toBe(false);
+  });
+  it("a fund whose weights add up to a bit over 100% shows the scaled-down weight, so the numbers still tie out", () => {
+    const x = lookThroughExposure([etf("F", 1000)], { F: bd([], [["US", 0.6], ["JP", 0.6]]) });
+    const us = x.country.rows.find((r) => r.key === "US")!;
+    expect(us.contributors[0].fraction).toBeCloseTo(0.5, 10);
+    expect(us.contributors[0].value).toBeCloseTo(500, 8);
+  });
+  it("two lots of the same ticker appear as one line; the same ticker in two classes stays two lines", () => {
+    const x = lookThroughExposure([pos("AAPL", 300, { sector: "Information Technology", country: "US", id: "a" }), pos("AAPL", 200, { sector: "Information Technology", country: "US", id: "b" })], {});
+    expect(x.country.rows[0].contributors).toHaveLength(1);
+    expect(x.country.rows[0].contributors[0]).toMatchObject({ holdingValue: 500, value: 500, fraction: 1 });
   });
 });

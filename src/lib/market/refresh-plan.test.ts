@@ -59,10 +59,19 @@ describe("breakdownsDue", () => {
   const now = new Date("2026-10-18T12:00:00Z");
   const h = (ticker: string, assetClass: string, sector: string | null = null) => ({ ticker, assetClass: assetClass as "Equities", sector });
   const saved = (updatedAt: string, status: "ok" | "none" = "ok", mapping?: number) => ({ sectors: [], countries: [], updatedAt, status, mapping });
-  const mine = [h("AAPL", "Equities", "Information Technology"), h("VOO", "Equities", "Diversified"), h("BND", "Fixed Income"), h("GLD", "Alternatives")];
+  const mine = [h("AAPL", "Equities", "Information Technology"), h("VOO", "Equities", "Diversified"), h("BND", "Fixed Income")];
 
-  it("asks for equity ETFs and bond funds with nothing saved, not for stocks or alternatives", () => {
+  it("asks for equity ETFs and bond funds with nothing saved, not for individual stocks", () => {
     expect(breakdownsDue(mine, {}, now, 7, 1)).toEqual([{ ticker: "VOO", sectors: true }, { ticker: "BND", sectors: false }]);
+  });
+  it("also asks for alternatives, for countries only (1 call each), and retries them only weekly like any fund", () => {
+    const withAlt = [...mine, h("GLD", "Alternatives"), h("VNQI", "Alternatives")];
+    expect(breakdownsDue(withAlt, { VOO: saved("2026-10-18T00:00:00.000Z"), BND: saved("2026-10-18T00:00:00.000Z") }, now, 7, 1)).toEqual([
+      { ticker: "GLD", sectors: false },
+      { ticker: "VNQI", sectors: false },
+    ]);
+    const done = { VOO: saved("2026-10-18T00:00:00.000Z"), BND: saved("2026-10-18T00:00:00.000Z"), GLD: saved("2026-10-17T00:00:00.000Z", "none"), VNQI: saved("2026-10-17T00:00:00.000Z") };
+    expect(breakdownsDue(withAlt, done, now, 7, 1)).toEqual([]);
   });
   it("leaves funds alone until their data is a week old", () => {
     const fresh = { VOO: saved("2026-10-12T12:00:01.000Z"), BND: saved("2026-10-18T00:00:00.000Z") };
