@@ -32,8 +32,8 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
                 <thead>
                   <tr className="label-caps border-b text-left">
                     <th className="py-1.5 pl-1 font-medium">Holding</th>
-                    <th className="py-1.5 text-right font-medium">In its own fund</th>
-                    <th className="py-1.5 text-right font-medium">Your $ here</th>
+                    <th className="py-1.5 text-right font-medium">Exposure to {row.name}</th>
+                    <th className="py-1.5 text-right font-medium">$ exposed to {row.name}</th>
                     <th className="py-1.5 pr-1 text-right font-medium">Share of your holdings</th>
                   </tr>
                 </thead>
@@ -44,7 +44,7 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
                         <span className="font-mono font-medium">{h.ticker}</span> <span className="text-muted-foreground">{h.name}</span>
                         <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{kindOf(h)}</span>
                       </td>
-                      <td className="py-1.5 text-right font-mono tabular-nums">{h.kind === "stock" ? <span className="text-muted-foreground">Headquarters</span> : formatPercent(h.fraction, 2)}</td>
+                      <td className="py-1.5 text-right font-mono tabular-nums">{formatPercent(h.fraction, 2)}</td>
                       <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(h.value)}</td>
                       <td className="py-1.5 pr-1 text-right font-mono tabular-nums">{formatPercent(h.shareOfCounted, 2)}</td>
                     </tr>
