@@ -64,9 +64,9 @@
  * Dark-only "analytics terminal" theme. Change colours here, nowhere else.
  *  - Amber is the accent (primary / highlights).
  *  - Green (--gain) and red (--loss) are used ONLY for gains and losses.
- *  - --status-good / --status-watch / --status-bad are the Portfolio Health tab's status colours. TEST: all three are the app's amber, like the
- *    other tabs; the words (Strong / Fair / Needs attention) and the score ranges carry the meaning. Set them to other colours to bring back a
- *    red / amber / green look.
+ *  - --status-good / --status-watch / --status-bad are the Portfolio Health tab's status colours. All three are the app's amber, on purpose (like the
+ *    other tabs): the words (Strong / Fair / Needs attention), the number and the meter fill carry the meaning. Set them to other colours to
+ *    bring back a red / amber / green look.
  *  - --chart-1..9 is the restrained chart palette (no green or red).
  */
 :root {

@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DEMO_PORTFOLIOS, demoById, type DemoId } from "@/config/demo-portfolios";
 import { startDemoPortfolio } from "@/lib/storage/browser";
+import { refreshPrices } from "@/lib/storage/browser-refresh";
 
 /** The three demo portfolios. Choosing one asks first when it would replace the visitor's own saved portfolio. */
 export function DemosView() {
@@ -29,6 +30,8 @@ export function DemosView() {
 
   const openDemo = (id: DemoId) => {
     startDemoPortfolio(id);
+    // Betas and expense ratios are not part of the demo data: fetch them now so Portfolio Health is complete on the first visit. Quiet on failure.
+    void refreshPrices(true).catch(() => {});
     setAsking(null);
     router.push("/dashboard");
   };

@@ -23,11 +23,9 @@ export interface ExpenseSettings {
   fundSleeve: readonly Anchor[];
   /** At least this share (a fraction) of FUND value must have an expense ratio. */
   coverageMin: number;
-  /** How many of the costliest funds (by dollar fee) are highlighted. */
-  highlight: number;
 }
 
-export const DEFAULT_EXPENSE_SETTINGS: ExpenseSettings = { fundSleeve: EXPENSE.fundSleeve, coverageMin: COVERAGE_MIN.expense, highlight: 3 };
+export const DEFAULT_EXPENSE_SETTINGS: ExpenseSettings = { fundSleeve: EXPENSE.fundSleeve, coverageMin: COVERAGE_MIN.expense };
 
 export interface ExpenseInput {
   positions: Position[];
@@ -54,8 +52,6 @@ export interface FundFee {
   annualFee: number;
   /** Fraction of the total annual fee. */
   shareOfFees: number;
-  /** One of the costliest funds by dollar fee. */
-  costliest: boolean;
 }
 
 export interface MissingFund {
@@ -125,7 +121,7 @@ export function expenseRatio(input: ExpenseInput, settings: ExpenseSettings = DE
     };
   }
 
-  const fees: Omit<FundFee, "shareOfFees" | "costliest">[] = [];
+  const fees: Omit<FundFee, "shareOfFees">[] = [];
   const missing: MissingFund[] = [];
   for (const p of fundPositions) {
     const ticker = p.ticker.toUpperCase();
@@ -172,8 +168,7 @@ export function expenseRatio(input: ExpenseInput, settings: ExpenseSettings = DE
   const score = interpolate(fundSleevePct, settings.fundSleeve);
 
   const ranked = [...fees].sort((a, b) => b.annualFee - a.annualFee || a.ticker.localeCompare(b.ticker));
-  const costliestSet = new Set(ranked.slice(0, settings.highlight).map((f) => f.ticker));
-  const funds: FundFee[] = ranked.map((f) => ({ ...f, shareOfFees: annualFee > 0 ? f.annualFee / annualFee : 0, costliest: costliestSet.has(f.ticker) }));
+  const funds: FundFee[] = ranked.map((f) => ({ ...f, shareOfFees: annualFee > 0 ? f.annualFee / annualFee : 0 }));
 
   return {
     ...base,

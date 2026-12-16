@@ -204,18 +204,13 @@ describe("manual overrides", () => {
   });
 });
 
-describe("highlighting the costliest funds (by dollar fee, not by ratio)", () => {
-  it("marks the 3 biggest dollar fees: a big cheap fund can out-cost a small expensive one", () => {
+describe("the fund list puts a big cheap fund before a small expensive one", () => {
+  it("orders by dollar fee: BIG 100, MID 60, MID2 30, PRICEY 10, SMALL 4.5", () => {
     const r = run(
       [etf("BIG", 100_000), etf("PRICEY", 1_000), etf("MID", 20_000), etf("MID2", 15_000), etf("SMALL", 500)],
       { BIG: fee(0.1), PRICEY: fee(1.0), MID: fee(0.3), MID2: fee(0.2), SMALL: fee(0.9) },
     );
-    // dollar fees: BIG 100, MID 60, MID2 30, PRICEY 10, SMALL 4.5
     expect(r.funds.map((f) => f.ticker)).toEqual(["BIG", "MID", "MID2", "PRICEY", "SMALL"]);
-    expect(r.funds.filter((f) => f.costliest).map((f) => f.ticker)).toEqual(["BIG", "MID", "MID2"]);
-  });
-  it("with fewer than 3 funds they are all highlighted", () => {
-    expect(run([etf("A", 1000), etf("B", 1000)], { A: fee(0.1), B: fee(0.2) }).funds.every((f) => f.costliest)).toBe(true);
   });
 });
 

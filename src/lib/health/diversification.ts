@@ -113,8 +113,6 @@ export interface DiversificationResult {
   /** Weight of each component that counted (re-normalised to add up to 100), and the ones left out. */
   usedWeights: { id: ComponentId; weight: number }[];
   excluded: ComponentId[];
-  /** The 5 largest holdings of any kind (funds are tagged by `kind`). */
-  topHoldings: WeightedHolding[];
   /** The 5 largest individual stocks, as used by component A. */
   topStocks: WeightedHolding[];
   largestStock: WeightedHolding | null;
@@ -267,7 +265,6 @@ export function diversification(input: DiversificationInput, settings: Diversifi
     components,
     usedWeights: agg.used.map((u) => ({ id: u.id as ComponentId, weight: u.weight })),
     excluded: agg.excluded as ComponentId[],
-    topHoldings: held.slice(0, 5),
     topStocks,
     largestStock: largest,
     sector: { rows: sectorRows, coverage, equityValue: exposure.total, unclassified, largest: topOver ? { sector: topOver.sector, pts: overweightPts } : null },
