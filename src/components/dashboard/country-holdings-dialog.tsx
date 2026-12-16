@@ -28,13 +28,19 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
             </DialogHeader>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[34rem] text-[12px]">
+              <table className="w-full min-w-[38rem] text-[12px]">
                 <thead>
                   <tr className="label-caps border-b text-left">
                     <th className="py-1.5 pl-1 font-medium">Holding</th>
-                    <th className="py-1.5 text-right font-medium">Exposure to country</th>
-                    <th className="py-1.5 text-right font-medium">$ exposed to country</th>
-                    <th className="py-1.5 pr-1 text-right font-medium">Share of your holdings</th>
+                    <th className="py-1.5 pl-6 text-right align-bottom font-medium">
+                      <span className="inline-block w-24">Exposure to country</span>
+                    </th>
+                    <th className="py-1.5 pl-6 text-right align-bottom font-medium">
+                      <span className="inline-block w-24">$ exposed to country</span>
+                    </th>
+                    <th className="py-1.5 pl-6 pr-1 text-right align-bottom font-medium">
+                      <span className="inline-block w-24">Share of your holdings</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -44,9 +50,9 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
                         <span className="font-mono font-medium">{h.ticker}</span> <span className="text-muted-foreground">{h.name}</span>
                         <span className="ml-2 rounded-sm border px-1 py-px text-[9px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{kindOf(h)}</span>
                       </td>
-                      <td className="py-1.5 text-right font-mono tabular-nums">{formatPercent(h.fraction, 2)}</td>
-                      <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(h.value)}</td>
-                      <td className="py-1.5 pr-1 text-right font-mono tabular-nums">{formatPercent(h.shareOfCounted, 2)}</td>
+                      <td className="py-1.5 pl-6 text-right font-mono tabular-nums">{formatPercent(h.fraction, 2)}</td>
+                      <td className="py-1.5 pl-6 text-right font-mono tabular-nums">{formatCurrency(h.value)}</td>
+                      <td className="py-1.5 pl-6 pr-1 text-right font-mono tabular-nums">{formatPercent(h.shareOfCounted, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -54,8 +60,8 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
                   <tr className="font-medium">
                     <td className="py-1.5 pl-1">Total</td>
                     <td />
-                    <td className="py-1.5 text-right font-mono tabular-nums">{formatCurrency(row.value)}</td>
-                    <td className="py-1.5 pr-1 text-right font-mono tabular-nums">{formatPercent(row.weight, 2)}</td>
+                    <td className="py-1.5 pl-6 text-right font-mono tabular-nums">{formatCurrency(row.value)}</td>
+                    <td className="py-1.5 pl-6 pr-1 text-right font-mono tabular-nums">{formatPercent(row.weight, 2)}</td>
                   </tr>
                 </tfoot>
               </table>
