@@ -66,10 +66,10 @@ export function isStale(lastUpdated: Date | null, now: Date, minutes: number): b
 }
 
 /**
- * Funds whose sector / country weights should be looked up now: equity ETFs (sector "Diversified") and Fixed Income
- * funds that have no saved breakdown yet, or one `days` old or older (a "none" answer is retried only this often too).
- * Alternatives are not looked up (they are outside the exposure views). Upper-case tickers, no repeats. Bond funds
- * are asked for countries only (`sectors: false`).
+ * Funds whose sector / country weights should be looked up now: equity ETFs (sector "Diversified"), Fixed Income
+ * funds and Alternatives (ETFs and trusts) that have no saved breakdown yet, or one `days` old or older (a "none"
+ * answer is retried only this often too). Upper-case tickers, no repeats. Bond funds and alternatives are asked for
+ * countries only (`sectors: false`): the sector views cover equities only.
  */
 export function breakdownsDue(
   holdings: Pick<Position, "ticker" | "assetClass" | "sector">[],
@@ -80,7 +80,7 @@ export function breakdownsDue(
 ): FundRequest[] {
   const due = new Map<string, FundRequest>();
   for (const h of holdings) {
-    const isFund = h.assetClass === "Fixed Income" || (h.assetClass === "Equities" && h.sector === "Diversified");
+    const isFund = h.assetClass === "Fixed Income" || h.assetClass === "Alternatives" || (h.assetClass === "Equities" && h.sector === "Diversified");
     if (!isFund) continue;
     const ticker = h.ticker.toUpperCase();
     const b = saved[ticker];

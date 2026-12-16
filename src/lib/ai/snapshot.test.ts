@@ -6,6 +6,7 @@ import { diversification } from "@/lib/health/diversification";
 import { healthReport } from "@/lib/health/overall";
 import { FALLBACK_BENCHMARK } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, summarize } from "@/lib/portfolio/calc";
+import { countryExposure } from "@/lib/portfolio/country-exposure";
 import { portfolioIncome } from "@/lib/portfolio/income";
 import { bondDurations, demoDoc, emptyDoc, type PortfolioDoc } from "@/lib/portfolio/ledger";
 import { displayScore, portfolioRisk, riskLabel } from "@/lib/portfolio/risk";
@@ -211,6 +212,23 @@ describe("buildPortfolioSnapshot", () => {
     const snap = buildPortfolioSnapshot(docWith([stock(1), stock(2)]))!.portfolioHealth.overall;
     expect(snap.leftOut.map((l) => l.metric)).toContain("Expense Ratio"); // no funds held
     expect(snap.metrics.find((m) => m.metric === "Expense Ratio")).toMatchObject({ scoreOutOf100: null, effectiveWeightPct: 0 });
+  });
+
+  it("lists the holdings behind the biggest countries, with their weight inside each fund, and counts alternatives", () => {
+    const doc: PortfolioDoc = {
+      ...docWith([stock(1, { country: "US", shares: 10 }), { ...stock(2, { sector: "Diversified", country: null, shares: 10 }), ticker: "VXUS" }, { ...stock(3, { assetClass: "Alternatives", sector: null, country: null, shares: 10 }), ticker: "VNQI" }], 500),
+      etfBreakdowns: {
+        VXUS: { sectors: [], countries: [{ code: "JP", weight: 0.6 }, { code: "US", weight: 0.4 }], updatedAt: "2026-12-01T00:00:00.000Z", status: "ok" },
+        VNQI: { sectors: [], countries: [{ code: "JP", weight: 1 }], updatedAt: "2026-12-01T00:00:00.000Z", status: "ok" },
+      },
+    };
+    const direct = countryExposure(doc.holdings, doc.etfBreakdowns, doc.cash);
+    const snap = buildPortfolioSnapshot(doc)!.countries;
+    expect(snap.top.map((c) => c.country)).toEqual(direct.rows.map((r) => r.name));
+    const jp = snap.top.find((c) => c.country === "Japan")!;
+    expect(jp.holdings!.map((h) => h.ticker).sort()).toEqual(["VNQI", "VXUS"]); // the alternative counts
+    expect(jp.holdings!.find((h) => h.ticker === "VXUS")!.inFundPct).toBe(60);
+    expect(jp.portfolioPct).toBeCloseTo(direct.rows.find((r) => r.code === "JP")!.portfolioWeight * 100, 0);
   });
 
   it("flags a demo portfolio", () => {

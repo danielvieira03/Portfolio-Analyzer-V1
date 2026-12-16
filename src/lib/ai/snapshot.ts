@@ -17,6 +17,8 @@ import { subtypeAllocation } from "@/lib/portfolio/subtype-allocation";
 /** Holdings listed one by one; the rest are summed into one "smaller holdings" line. */
 const MAX_HOLDINGS = 40;
 const MAX_COUNTRIES = 10;
+/** The biggest countries that list the holdings behind them. */
+const MAX_COUNTRY_DETAIL = 5;
 const MAX_LIST = 5;
 
 const money = (n: number) => Math.round(n * 100) / 100;
@@ -32,7 +34,7 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const durations = bondDurations(doc);
   const risk = portfolioRisk(positions, cash, etfBreakdowns, durations);
   const exposure = lookThroughExposure(positions, etfBreakdowns, { durations });
-  const countries = countryExposure(positions, etfBreakdowns);
+  const countries = countryExposure(positions, etfBreakdowns, cash);
   const income = portfolioIncome(positions, cash);
   // Portfolio Health: the same report the tab shows (the visitor's own thresholds applied).
   const report = healthReport({ doc, benchmark: benchmark.weights, now: new Date() });
@@ -89,8 +91,13 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
       unclassifiedSharePct: pct(exposure.sector.unclassified.weight),
     },
     countries: {
-      note: "Stocks by headquarters, funds split by their country weights; alternatives and cash are not included.",
-      top: countries.rows.slice(0, MAX_COUNTRIES).map((r) => ({ country: r.name, weightPct: pct(r.weight) })),
+      note: "Stocks by headquarters, equity ETFs, bond funds and alternatives split by their country weights; cash is not included. weightPct is the share of the holdings that have a country; portfolioPct is the same dollars as a share of the whole portfolio including cash. For the biggest countries, 'holdings' lists what puts money there: inFundPct is how much of that holding sits in the country (100 for a stock), dollars is what it puts there.",
+      top: countries.rows.slice(0, MAX_COUNTRIES).map((r, i) => ({
+        country: r.name,
+        weightPct: pct(r.weight),
+        portfolioPct: pct(r.portfolioWeight),
+        ...(i < MAX_COUNTRY_DETAIL ? { holdings: r.holdings.slice(0, MAX_LIST).map((h) => ({ ticker: h.ticker, inFundPct: pct(h.fraction), dollars: money(h.value) })) } : {}),
+      })),
       unclassifiedSharePct: pct(countries.unclassified.weight),
       fundsWithoutData: countries.fundsWithoutData,
     },

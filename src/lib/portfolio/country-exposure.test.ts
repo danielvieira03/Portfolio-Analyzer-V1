@@ -16,11 +16,16 @@ describe("countryExposure", () => {
     expect(r.rows.reduce((t, x) => t + x.weight, 0)).toBeCloseTo(1);
     expect(r.total).toBe(3500);
   });
-  it("leaves out alternatives and cash-like things that aren't Equities or Fixed Income", () => {
-    const r = countryExposure([stock("A", "US", 10, 100), stock("GLD", "US", 10, 300, { assetClass: "Alternatives", sector: null })]);
-    expect(r.rows).toHaveLength(1);
-    expect(r.total).toBe(1000);
-    expect(r.unclassified).toEqual({ value: 0, weight: 0 });
+  it("counts alternatives like any fund: split by their country weights, or Unclassified when the provider has none", () => {
+    const saved: Record<string, EtfBreakdown> = { VNQI: { sectors: [], countries: [{ code: "JP", weight: 0.5 }, { code: "AU", weight: 0.5 }], updatedAt: "2026-10-12T00:00:00.000Z", status: "ok" } };
+    const r = countryExposure(
+      [stock("A", "US", 10, 100), stock("VNQI", null, 10, 100, { assetClass: "Alternatives", sector: null }), stock("GLD", null, 10, 300, { assetClass: "Alternatives", sector: null })],
+      saved,
+    );
+    expect(r.rows.map((x) => [x.code, Math.round(x.value)])).toEqual([["US", 1000], ["AU", 500], ["JP", 500]]);
+    expect(r.total).toBe(2000);
+    expect(r.unclassified).toEqual({ value: 3000, weight: 0.6 });
+    expect(r.withoutData.map((f) => f.ticker)).toEqual(["GLD"]);
   });
   it("splits equity ETFs and bond funds by their country weights", () => {
     const saved: Record<string, EtfBreakdown> = {
@@ -37,13 +42,13 @@ describe("countryExposure", () => {
   });
   it("reports the part with no country separately, without changing the percentages", () => {
     const r = countryExposure([stock("A", "US", 10, 100), stock("X", null, 10, 100), stock("F", null, 10, 100, { sector: "Diversified" })]);
-    expect(r.rows).toEqual([{ code: "US", name: "United States", value: 1000, weight: 1 }]);
+    expect(r.rows).toMatchObject([{ code: "US", name: "United States", value: 1000, weight: 1 }]);
     expect(r.unclassified.value).toBe(2000);
     expect(r.unclassified.weight).toBeCloseTo(2000 / 3000);
     expect(r.fundsWithoutData).toBe(1);
   });
   it("is empty when nothing has a country", () => {
-    expect(countryExposure([])).toEqual({ total: 0, rows: [], unclassified: { value: 0, weight: 0 }, fundsWithoutData: 0, oldestBreakdown: null });
+    expect(countryExposure([])).toEqual({ total: 0, portfolioValue: 0, rows: [], unclassified: { value: 0, weight: 0 }, fundsWithoutData: 0, withoutData: [], oldestBreakdown: null });
     expect(countryExposure([stock("X", null, 1, 1)]).rows).toEqual([]);
   });
   it("ties break alphabetically by country name", () => {
@@ -51,3 +56,27 @@ describe("countryExposure", () => {
     expect(r.rows.map((x) => x.code)).toEqual(["DE", "NL"]);
   });
 });
+
+describe("countryExposure: the holdings behind each country", () => {
+  const saved: Record<string, EtfBreakdown> = {
+    VXUS: { sectors: [], countries: [{ code: "JP", weight: 0.6 }, { code: "US", weight: 0.4 }], updatedAt: "2026-10-12T00:00:00.000Z", status: "ok" },
+  };
+  const positions = [stock("AAPL", "US", 10, 100), stock("VXUS", null, 10, 300, { sector: "Diversified" })];
+
+  it("each holding's share is on the map's basis, so a country's holdings add up to its share", () => {
+    const r = countryExposure(positions, saved, 1000);
+    const us = r.rows.find((x) => x.code === "US")!;
+    expect(us.holdings.map((h) => [h.ticker, Math.round(h.value), h.fraction])).toEqual([["VXUS", 1200, 0.4], ["AAPL", 1000, 1]]);
+    expect(us.holdings.reduce((t, h) => t + h.shareOfCounted, 0)).toBeCloseTo(us.weight, 10);
+    expect(r.rows.reduce((t, x) => t + x.weight, 0)).toBeCloseTo(1, 10);
+  });
+  it("the whole-portfolio share includes cash, while the map's basis does not", () => {
+    const r = countryExposure(positions, saved, 1000);
+    expect(r.portfolioValue).toBe(5000); // 1,000 + 3,000 + 1,000 cash
+    const us = r.rows.find((x) => x.code === "US")!;
+    expect(us.portfolioWeight).toBeCloseTo(2200 / 5000, 10);
+    expect(us.weight).toBeCloseTo(2200 / 4000, 10);
+    expect(us.holdings[1].shareOfPortfolio).toBeCloseTo(1000 / 5000, 10); // AAPL
+  });
+});
+
