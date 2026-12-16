@@ -32,8 +32,8 @@ export function CountryHoldingsDialog({ row, exposure, onClose }: { row: Country
                 <thead>
                   <tr className="label-caps border-b text-left">
                     <th className="py-1.5 pl-1 font-medium">Holding</th>
-                    <th className="py-1.5 text-right font-medium">Exposure to {row.name}</th>
-                    <th className="py-1.5 text-right font-medium">$ exposed to {row.name}</th>
+                    <th className="py-1.5 text-right font-medium">Exposure to country</th>
+                    <th className="py-1.5 text-right font-medium">$ exposed to country</th>
                     <th className="py-1.5 pr-1 text-right font-medium">Share of your holdings</th>
                   </tr>
                 </thead>
