@@ -2,12 +2,12 @@
 // the server only fetches prices for the tickers it is sent. Pure logic with the store and the
 // price fetch passed in, so it is tested without a browser or the network.
 
-import { BREAKDOWN_MAX_PER_REFRESH, BREAKDOWN_REFRESH_DAYS, PRICE_REFRESH_MINUTES } from "@/config/market";
+import { BREAKDOWN_MAX_PER_REFRESH, BREAKDOWN_REFRESH_DAYS, EXPENSE_MAX_PER_REFRESH, EXPENSE_REFRESH_DAYS, PRICE_REFRESH_MINUTES } from "@/config/market";
 import type { BreakdownStatus, FetchStatus } from "@/lib/market/fmp";
 import type { FundRequest } from "@/lib/market/breakdown";
 import type { MarketProfile } from "@/lib/market/profile";
-import { breakdownsDue, isStale, planPriceUpdates } from "@/lib/market/refresh-plan";
-import { applyBreakdowns, applyPrices } from "@/lib/portfolio/ledger";
+import { breakdownsDue, expensesDue, isStale, planPriceUpdates } from "@/lib/market/refresh-plan";
+import { applyBreakdowns, applyExpenseRatios, applyPrices } from "@/lib/portfolio/ledger";
 import type { EtfBreakdown } from "@/lib/portfolio/types";
 import type { PortfolioStore } from "./portfolio-store";
 
@@ -21,6 +21,12 @@ export interface BreakdownFetchResult {
   status: BreakdownStatus;
   /** Only funds the provider fully answered for. */
   breakdowns: Record<string, EtfBreakdown>;
+}
+
+export interface ExpenseFetchResult {
+  status: BreakdownStatus;
+  /** Only funds the provider answered for: percent a year, or null = answered with none. */
+  ratios: Record<string, number | null>;
 }
 
 /** What happened to the weekly fund-weights lookup during a refresh. "none" = nothing was due (or nothing to say). */
@@ -40,6 +46,8 @@ export interface RefreshDeps {
   fetchPrices: (tickers: string[]) => Promise<PriceFetchResult>;
   /** Looks up fund sector / country weights. Leave out to skip that part. */
   fetchBreakdowns?: (funds: FundRequest[]) => Promise<BreakdownFetchResult>;
+  /** Looks up fund expense ratios (Portfolio Health). Leave out to skip that part. */
+  fetchExpenseRatios?: (tickers: string[]) => Promise<ExpenseFetchResult>;
   now?: () => Date;
   minutes?: number;
 }
@@ -74,6 +82,7 @@ export async function runPriceRefresh(force: boolean, deps: RefreshDeps): Promis
   const status = result.status === "ok" ? "updated" : result.status;
   // Fund weights only when prices just worked (a limit or an outage would only fail again).
   const breakdown = result.status === "ok" ? await refreshBreakdowns(deps, now()) : "none";
+  if (result.status === "ok") await refreshExpenseRatios(deps, now());
   return { status, updated: plan.found.length, unavailable: plan.missing.length, breakdown };
 }
 
@@ -100,6 +109,26 @@ async function refreshBreakdowns(deps: RefreshDeps, now: Date): Promise<Breakdow
   const problem = result.status === "limit" || result.status === "restricted" || result.status === "unreachable";
   if (problem) return result.status as "limit" | "restricted" | "unreachable";
   return Object.keys(result.breakdowns).length > 0 ? "updated" : "none";
+}
+
+/**
+ * The weekly lookup of each fund's expense ratio (1 call per fund). Quiet by design: it never throws and never erases anything, and on a
+ * limit, a plan restriction or a failure the saved fees stay as they are and the next refresh simply tries again. The Health tab says
+ * which funds have no fee data.
+ */
+async function refreshExpenseRatios(deps: RefreshDeps, now: Date): Promise<void> {
+  const { fetchExpenseRatios } = deps;
+  if (!fetchExpenseRatios) return;
+  const { doc } = deps.store.getSnapshot();
+  const due = expensesDue(doc.holdings, doc.expenseRatios, now, EXPENSE_REFRESH_DAYS).slice(0, EXPENSE_MAX_PER_REFRESH);
+  if (due.length === 0) return;
+  let result: ExpenseFetchResult;
+  try {
+    result = await fetchExpenseRatios(due);
+  } catch {
+    return;
+  }
+  if (Object.keys(result.ratios).length > 0) deps.store.update((current) => applyExpenseRatios(current, result.ratios, now));
 }
 
 /** Wrap a refresh so two callers at once (two components, or two tabs' timers) share one run. */

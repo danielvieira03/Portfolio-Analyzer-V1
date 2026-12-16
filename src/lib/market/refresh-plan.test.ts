@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakdownsDue, checkEveryMs, isStale, planPriceUpdates } from "./refresh-plan";
+import { breakdownsDue, checkEveryMs, expensesDue, isStale, planPriceUpdates } from "./refresh-plan";
 
 const holdings = [
   { id: "a", ticker: "AAPL", assetClass: "Equities" },
@@ -120,5 +120,38 @@ describe("planPriceUpdates: dividends", () => {
   it("passes along the dividend, including zero, and nothing when the profile had none", () => {
     const plan = planPriceUpdates([{ id: "a", ticker: "A", assetClass: "Equities" }, { id: "b", ticker: "B", assetClass: "Equities" }, { id: "c", ticker: "C", assetClass: "Fixed Income" }], new Map([["A", prof(1.5)], ["B", prof(0)], ["C", prof(null)]]));
     expect(plan.found.map((f) => f.dividend)).toEqual([1.5, 0, undefined]);
+  });
+});
+
+describe("planPriceUpdates: betas", () => {
+  const prof = (beta?: number | null) => ({ name: "n", price: 100, sector: null, isEtf: false, country: null, ...(beta === undefined ? {} : { beta }) });
+  it("passes along the beta of equities (stocks and equity funds), including 'answered with none'", () => {
+    const plan = planPriceUpdates(
+      [{ id: "a", ticker: "A", assetClass: "Equities" }, { id: "b", ticker: "B", assetClass: "Equities" }, { id: "c", ticker: "C", assetClass: "Equities" }],
+      new Map([["A", prof(1.2)], ["B", prof(null)], ["C", prof()]]),
+    );
+    expect(plan.found.map((f) => f.beta)).toEqual([1.2, null, undefined]);
+  });
+  it("leaves bond funds and alternatives alone (beta is only for equities)", () => {
+    const plan = planPriceUpdates([{ id: "b", ticker: "BND", assetClass: "Fixed Income" }, { id: "g", ticker: "GLD", assetClass: "Alternatives" }], new Map([["BND", prof(0.99)], ["GLD", prof(0.1)]]));
+    expect(plan.found.map((f) => f.beta)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("expensesDue", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
+  const h = (ticker: string, assetClass: string, sector: string | null = null) => ({ ticker, assetClass, sector }) as Parameters<typeof expensesDue>[0][number];
+
+  it("asks for every fund-like holding with no saved fee: equity ETFs, bond funds and alternatives, never individual stocks", () => {
+    const due = expensesDue([h("voo", "Equities", "Diversified"), h("AAPL", "Equities", "Information Technology"), h("BND", "Fixed Income"), h("GLD", "Alternatives")], {}, now, 7);
+    expect(due).toEqual(["VOO", "BND", "GLD"]);
+  });
+  it("leaves a fund alone for a week after a lookup (a number or 'none'), then asks again", () => {
+    const saved = { VOO: { pct: 0.03, checkedAt: day(6.9) }, BND: { pct: null, checkedAt: day(6.9) }, GLD: { pct: 0.4, checkedAt: day(7) } };
+    expect(expensesDue([h("VOO", "Equities", "Diversified"), h("BND", "Fixed Income"), h("GLD", "Alternatives")], saved, now, 7)).toEqual(["GLD"]);
+  });
+  it("asks again when the saved date cannot be read, and lists a ticker held twice once", () => {
+    expect(expensesDue([h("VOO", "Equities", "Diversified"), h("VOO", "Alternatives")], { VOO: { pct: 0.03, checkedAt: "not a date" } }, now, 7)).toEqual(["VOO"]);
   });
 });

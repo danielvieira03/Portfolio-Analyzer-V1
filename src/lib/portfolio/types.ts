@@ -32,6 +32,37 @@ export interface DurationRecord {
   checkedAt: string;
 }
 
+/**
+ * An equity's (stock or equity fund) beta from the market data provider, saved in the browser per ticker with the time it was looked up.
+ * `beta` null = the provider had none (tried again at the next price refresh). Used only by the Portfolio Health tab.
+ */
+export interface BetaRecord {
+  beta: number | null;
+  /** ISO time of the lookup (a saved beta is looked up again after `BETA.refreshDays`). */
+  checkedAt: string;
+}
+
+/**
+ * A fund's expense ratio (percent a year, 0.03 = 0.03%) from the market data provider, saved in the browser per ticker with the time of the
+ * lookup. `pct` null = the provider had none (asked again after a week). The visitor's own manual values are kept separately (`expenseOverrides`).
+ */
+export interface ExpenseRecord {
+  pct: number | null;
+  checkedAt: string;
+}
+
+/** Settings the visitor can change on the Portfolio Health tab (saved with the portfolio, in Backup too). Every field is optional. */
+export interface HealthSettings {
+  /** The beta the visitor wants the equity part of the portfolio to have (default 1.00, the market). */
+  targetBeta?: number;
+  /** How the four metrics count towards the overall score (percent; the editor makes them add up to 100). Saved as a complete set. */
+  weights?: { diversification: number; beta: number; income: number; expense: number };
+  /** The visitor's own score anchors (each list from the smallest x up). Only the metrics they changed are saved; the rest use the built-in ones. */
+  anchors?: Partial<Record<"top5Stocks" | "largestStock" | "sectorOverweight" | "breadth" | "beta" | "income" | "expense", { x: number; score: number }[]>>;
+  /** Their own data-coverage minimums, as fractions (0.6 = 60%). Only the ones they changed are saved. */
+  coverage?: { sector?: number; beta?: number; expense?: number };
+}
+
 /** A position as the math functions see it — plain numbers, no database types. */
 export interface Position {
   id: string;

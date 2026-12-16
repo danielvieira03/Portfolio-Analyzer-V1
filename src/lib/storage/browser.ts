@@ -1,10 +1,11 @@
 // The one portfolio store of this browser, and the actions the screens call to change it.
 // BROWSER ONLY: it uses window.localStorage, so never import it from server code.
 
-import { demoDoc, emptyDoc, fillSubtypes, importHoldings, addHolding, clearDemo, removeHolding, saveHolding, setCash } from "@/lib/portfolio/ledger";
+import { demoDoc, emptyDoc, fillSubtypes, importHoldings, addHolding, clearDemo, removeHolding, saveHolding, setCash, setExpenseOverride, setHealthSettings, setTargetBeta } from "@/lib/portfolio/ledger";
 import type { DemoId } from "@/config/demo-portfolios";
 import type { AddOutcome, DuplicateChoice, ImportDuplicateChoice, ImportResult } from "@/lib/portfolio/ledger";
 import type { HoldingInput } from "@/lib/holdings/schema";
+import type { HealthSettings } from "@/lib/portfolio/types";
 import { createPortfolioStore, type PortfolioStore, type StorageLike } from "./portfolio-store";
 
 let store: PortfolioStore | null = null;
@@ -56,10 +57,26 @@ export function setCashInPortfolio(amount: number): void {
   getBrowserStore().update((doc) => setCash(doc, amount));
 }
 
-/** Start with one of the demo portfolios. It replaces whatever is saved here; the visitor's learned funds are kept. */
+/** Save the visitor's target beta (Portfolio Health tab). */
+export function setTargetBetaInPortfolio(value: number): void {
+  getBrowserStore().update((doc) => setTargetBeta(doc, value));
+}
+
+/** Save the visitor's Portfolio Health thresholds from the "Edit thresholds" dialog (already checked; `{}` = back to the defaults). */
+export function saveHealthSettingsInPortfolio(next: HealthSettings): void {
+  getBrowserStore().update((doc) => setHealthSettings(doc, next));
+}
+
+/** Save (or, with null, remove) the visitor's own expense ratio for a fund, in percent a year (Portfolio Health tab). */
+export function setExpenseOverrideInPortfolio(ticker: string, pct: number | null): void {
+  getBrowserStore().update((doc) => setExpenseOverride(doc, ticker, pct));
+}
+
+/** Start with one of the demo portfolios. It replaces whatever is saved here; the visitor's learned funds and Health settings are kept. */
 export function startDemoPortfolio(id: DemoId): void {
   const store = getBrowserStore();
-  store.replace({ ...demoDoc(id), learnedFunds: store.getSnapshot().doc.learnedFunds });
+  const { learnedFunds, healthSettings } = store.getSnapshot().doc;
+  store.replace({ ...demoDoc(id), learnedFunds, healthSettings });
 }
 
 /** Start with an empty portfolio (to import or enter holdings). Keeps what is already saved here if there is a portfolio. */

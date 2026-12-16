@@ -2,6 +2,8 @@
 // already shows. It only CALLS the shared functions (nothing is recalculated here) and rounds for size. When a new
 // analytic is added to the app, add it here too (and to snapshot.test.ts) so the assistant can talk about it.
 
+import { STATUS_LABEL } from "@/config/health";
+import { healthReport } from "@/lib/health/overall";
 import { FALLBACK_BENCHMARK, type Benchmark } from "@/lib/market/benchmark";
 import { allocationByClass, compareSectors, gainLossPct, summarize, topHoldings } from "@/lib/portfolio/calc";
 import { countryExposure } from "@/lib/portfolio/country-exposure";
@@ -32,6 +34,9 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   const exposure = lookThroughExposure(positions, etfBreakdowns, { durations });
   const countries = countryExposure(positions, etfBreakdowns);
   const income = portfolioIncome(positions, cash);
+  // Portfolio Health: the same report the tab shows (the visitor's own thresholds applied).
+  const report = healthReport({ doc, benchmark: benchmark.weights, now: new Date() });
+  const { diversification: health, income: incomeDep, expense, beta } = report;
 
   const ranked = topHoldings(positions, cash, positions.length);
   const listed = ranked.slice(0, MAX_HOLDINGS);
@@ -42,6 +47,10 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
   if (risk.missingSector.length > 0) notes.push(`No sector data for: ${risk.missingSector.join(", ")} (left out of the risk score and sector comparison).`);
   if (risk.missingDuration.length > 0) notes.push(`No duration for: ${risk.missingDuration.join(", ")} (left out of the duration average and risk score).`);
   if (income.unavailable.length > 0) notes.push(`Income not available yet for: ${income.unavailable.map((u) => u.ticker).join(", ")} (left out of expected income).`);
+  const fundsWithoutWeights = health.sector.unclassified.filter((u) => u.reason === "fund without weights");
+  if (fundsWithoutWeights.length > 0) notes.push(`No sector weights for equity funds: ${fundsWithoutWeights.map((u) => u.ticker).join(", ")} (left out of the diversification sector check).`);
+  if (beta.excluded.length > 0) notes.push(`No beta for equity holdings: ${beta.excluded.map((e) => e.ticker).join(", ")} (left out of the beta score).`);
+  if (expense.missing.length > 0) notes.push(`No expense ratio for funds: ${expense.missing.map((m) => m.ticker).join(", ")} (left out of the fee totals; never counted as free).`);
   if (positions.some((p) => p.noLivePrice)) notes.push(`No live price for: ${positions.filter((p) => p.noLivePrice).map((p) => p.ticker.toUpperCase()).join(", ")} (a manual price is used).`);
 
   return {
@@ -99,6 +108,65 @@ export function buildPortfolioSnapshot(doc: PortfolioDoc, benchmark: Benchmark =
         .sort((a, b) => b.annual - a.annual)
         .slice(0, MAX_LIST)
         .map((c) => ({ ticker: c.ticker, annual: money(c.annual), yieldPct: pct(c.yield) })),
+    },
+    portfolioHealth: {
+      note: "The Portfolio Health tab (educational, not advice). Scores run 0-100 from fixed rules, and funds are not penalised for being funds. Four health scores exist: diversification, equity beta, expense ratio and income dependence; a score is null when it does not apply or there is too little data. The overall health score is the weighted average of the metrics that have a score (a metric with no score is left out and the others re-normalised). The thresholds are the visitor's own if they changed them in Edit thresholds.",
+      overall: {
+        scoreOutOf100: report.overall === null ? null : Math.round(report.overall),
+        rating: report.status === null ? null : STATUS_LABEL[report.status],
+        summary: report.summary,
+        customThresholds: report.settings.customised,
+        metrics: report.parts.map((p) => ({ metric: p.title, scoreOutOf100: p.score === null ? null : Math.round(p.score), configuredWeightPct: Math.round(p.weight * 10) / 10, effectiveWeightPct: Math.round(p.effectiveWeight * 10) / 10 })),
+        leftOut: report.leftOut.map((l) => ({ metric: l.title, why: l.reason })),
+      },
+      diversification: {
+        scoreOutOf100: health.score === null ? null : Math.round(health.score),
+        rating: health.status === null ? null : STATUS_LABEL[health.status],
+        summary: health.summary,
+        positions: health.counts,
+        components: health.components.map((c) => ({ component: c.name, scored: c.applicable, measured: c.valueText, scoreOutOf100: c.score === null ? null : Math.round(c.score), whyNotScored: c.reason ?? null })),
+        sectorDataCoveragePct: health.sector.coverage === null ? null : pct(health.sector.coverage),
+      },
+      equityBeta: {
+        note: "Equity holdings only (stocks and equity funds; a fund counts as one position at its own beta). Each beta is the market data provider's own and the period it covers is not stated. Fixed income, alternatives and cash are not part of it. The score measures distance from the visitor's TARGET beta, so a low or high beta is not good or bad by itself.",
+        portfolioBeta: beta.portfolioBeta === null ? null : Math.round(beta.portfolioBeta * 100) / 100,
+        marketBeta: beta.marketBeta,
+        targetBeta: beta.targetBeta,
+        scoreOutOf100: beta.score === null ? null : Math.round(beta.score),
+        rating: beta.status === null ? null : STATUS_LABEL[beta.status],
+        summary: beta.summary,
+        dataCoveragePct: beta.coverage === null ? null : pct(beta.coverage),
+        notScoredBecause: beta.reason ?? null,
+        topContributors: beta.contributors.slice(0, MAX_LIST).map((c) => ({ ticker: c.ticker, weightPct: pct(c.weight), beta: Math.round(c.beta * 100) / 100, shareOfPortfolioBetaPct: c.shareOfBeta === null ? null : pct(c.shareOfBeta) })),
+        holdingsWithoutBeta: beta.excluded.map((e) => e.ticker),
+        ifMarketMoves: beta.scenarios.map((s) => ({ marketMovePct: s.marketMovePct, equityHoldingsChangePct: Math.round(s.equityChangePct * 10) / 10, equityHoldingsChangeValue: money(s.equityChangeValue) })),
+        scenarioNote: "Equity holdings only; excludes fixed income, alternatives and cash. Not a forecast of the total portfolio.",
+      },
+      incomeDependence: {
+        note: "How much of the annual income comes from the 3 biggest income-paying holdings (stocks, ETFs and bond funds count alike). Uses the same income figures as the Income tab (before tax, no reinvestment, cash interest not included). It is only scored with at least 4 income-paying holdings, because with 3 or fewer the share would always be 100%. Income, yield and the number of payers are for information and do not change the score.",
+        scoreOutOf100: incomeDep.score === null ? null : Math.round(incomeDep.score),
+        rating: incomeDep.status === null ? null : STATUS_LABEL[incomeDep.status],
+        top3ShareOfIncomePct: incomeDep.availability === "ok" && incomeDep.topSharePct !== null ? Math.round(incomeDep.topSharePct * 10) / 10 : null,
+        flag: incomeDep.flagLabel,
+        summary: incomeDep.summary,
+        notScoredBecause: incomeDep.reason ?? null,
+        incomePayingHoldings: incomeDep.payerCount,
+        top3Payers: incomeDep.topPayers.map((p) => ({ ticker: p.ticker, annualIncome: money(p.annual), shareOfIncomePct: pct(p.shareOfIncome) })),
+        holdingsWithoutDividendData: incomeDep.unavailable.map((u) => u.ticker),
+      },
+      expenseRatio: {
+        note: "Fund-level costs only (advisory fees, commissions and trading costs are not included). Individual stocks count as 0%. The score uses the fund-sleeve ratio (annual fees divided by the funds' own value). A fund with no expense ratio is left out and listed, never counted as free.",
+        annualFeeDollars: expense.annualFee === null ? null : money(expense.annualFee),
+        portfolioExpenseRatioPct: expense.portfolioPct === null ? null : Math.round(expense.portfolioPct * 1000) / 1000,
+        fundSleeveExpenseRatioPct: expense.fundSleevePct === null ? null : Math.round(expense.fundSleevePct * 1000) / 1000,
+        scoreOutOf100: expense.score === null ? null : Math.round(expense.score),
+        rating: expense.status === null ? null : STATUS_LABEL[expense.status],
+        summary: expense.summary,
+        dataCoveragePct: expense.coverage === null ? null : pct(expense.coverage),
+        notScoredBecause: expense.reason ?? null,
+        costliestFunds: expense.funds.slice(0, 3).map((f) => ({ ticker: f.ticker, annualFeeDollars: money(f.annualFee), expenseRatioPct: f.ratioPct, shareOfTotalFeesPct: pct(f.shareOfFees), typedInByVisitor: f.manual })),
+        fundsWithoutExpenseRatio: expense.missing.map((m) => m.ticker),
+      },
     },
     bondDuration: {
       averageYears: exposure.duration.average === null ? null : years(exposure.duration.average),

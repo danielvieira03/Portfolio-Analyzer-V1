@@ -259,3 +259,89 @@ describe("fund breakdown compatibility", () => {
     expect(r.ok && r.doc.etfBreakdowns.VOO.mapping).toBe(2);
   });
 });
+
+describe("betas and Health settings in the saved portfolio and backup (added for Portfolio Health)", () => {
+  // A portfolio saved BEFORE betas and Health settings existed (it even has dividends): it must load unchanged.
+  const oldSample = JSON.stringify({
+    version: 1,
+    holdings: [{ id: "a", ticker: "AAPL", name: "Apple", assetClass: "Equities", sector: "Information Technology", subtype: null, shares: 10, costBasisPerShare: 150, currentPrice: 200, noLivePrice: false, country: "US", dividend: 1.04 }],
+    cash: 5, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {},
+  });
+  it("an old saved portfolio loads, with no betas and default settings", () => {
+    const d = parseStoredDoc(oldSample);
+    expect(d?.betas).toEqual({});
+    expect(d?.healthSettings).toEqual({});
+    expect(d?.holdings).toHaveLength(1);
+    expect(d?.holdings[0].dividend).toBe(1.04);
+  });
+  it("saves and reloads betas (including 'tried, none') and the target beta", () => {
+    const d = { ...doc(), betas: { AAPL: { beta: 1.07, checkedAt: "2026-12-01T12:00:00.000Z" }, XYZ: { beta: null, checkedAt: "2026-12-01T12:00:00.000Z" }, NEG: { beta: -0.3, checkedAt: "2026-12-01T12:00:00.000Z" } }, healthSettings: { targetBeta: 0.7 } };
+    const parsed = parseStoredDoc(JSON.stringify(d));
+    expect(parsed?.betas).toEqual(d.betas);
+    expect(parsed?.healthSettings).toEqual({ targetBeta: 0.7 });
+  });
+  it("drops damaged betas or settings instead of the whole portfolio", () => {
+    const d = { ...doc(), betas: { AAPL: { beta: "high", checkedAt: "x" } }, healthSettings: { targetBeta: 99 } };
+    const parsed = parseStoredDoc(JSON.stringify(d));
+    expect(parsed).not.toBeNull();
+    expect(parsed?.betas).toEqual({});
+    expect(parsed?.healthSettings).toEqual({});
+    expect(parsed?.holdings.length).toBeGreaterThan(0);
+  });
+  it("travel in the backup file, and an old backup without them restores with none", () => {
+    const d = { ...doc(), betas: { AAPL: { beta: 1.07, checkedAt: "2026-12-01T12:00:00.000Z" } }, healthSettings: { targetBeta: 1.2 } };
+    const r = parseBackup(exportBackup(d, now));
+    expect(r.ok && r.doc.betas).toEqual(d.betas);
+    expect(r.ok && r.doc.healthSettings).toEqual({ targetBeta: 1.2 });
+    const old = JSON.parse(exportBackup(doc(), now));
+    delete old.betas;
+    delete old.healthSettings;
+    const restored = parseBackup(JSON.stringify(old));
+    expect(restored.ok && restored.doc.betas).toEqual({});
+    expect(restored.ok && restored.doc.healthSettings).toEqual({});
+  });
+});
+
+describe("expense ratios and manual overrides in the saved portfolio and backup (added for Portfolio Health)", () => {
+  // A portfolio saved BEFORE expense ratios existed (it already has betas): it must load unchanged.
+  const oldSample = JSON.stringify({
+    version: 1,
+    holdings: [{ id: "a", ticker: "VOO", name: "Vanguard S&P 500 ETF", assetClass: "Equities", sector: "Diversified", subtype: null, shares: 10, costBasisPerShare: 500, currentPrice: 640, noLivePrice: false, country: null, dividend: 7.4 }],
+    cash: 5, isDemoData: false, seeded: true, pricesUpdatedAt: null, learnedFunds: [], etfBreakdowns: {}, durations: {}, sectorTries: {},
+    betas: { VOO: { beta: 1.0, checkedAt: "2026-12-01T12:00:00.000Z" } }, healthSettings: { targetBeta: 0.7 },
+  });
+  it("an old saved portfolio loads, with no fees looked up and no manual values", () => {
+    const d = parseStoredDoc(oldSample);
+    expect(d?.expenseRatios).toEqual({});
+    expect(d?.expenseOverrides).toEqual({});
+    expect(d?.betas.VOO.beta).toBe(1);
+    expect(d?.healthSettings).toEqual({ targetBeta: 0.7 });
+    expect(d?.holdings).toHaveLength(1);
+  });
+  it("saves and reloads looked-up fees (including 'none') and manual values (including a real 0)", () => {
+    const d = { ...doc(), expenseRatios: { VOO: { pct: 0.03, checkedAt: "2026-12-01T12:00:00.000Z" }, X: { pct: null, checkedAt: "2026-12-01T12:00:00.000Z" } }, expenseOverrides: { X: 0.25, FREE: 0 } };
+    const parsed = parseStoredDoc(JSON.stringify(d));
+    expect(parsed?.expenseRatios).toEqual(d.expenseRatios);
+    expect(parsed?.expenseOverrides).toEqual(d.expenseOverrides);
+  });
+  it("drops damaged fees or manual values instead of the whole portfolio", () => {
+    const d = { ...doc(), expenseRatios: { VOO: { pct: "cheap", checkedAt: "x" } }, expenseOverrides: { VOO: 99 } };
+    const parsed = parseStoredDoc(JSON.stringify(d));
+    expect(parsed).not.toBeNull();
+    expect(parsed?.expenseRatios).toEqual({});
+    expect(parsed?.expenseOverrides).toEqual({});
+    expect(parsed?.holdings.length).toBeGreaterThan(0);
+  });
+  it("travel in the backup file, and an old backup without them restores with none", () => {
+    const d = { ...doc(), expenseRatios: { VOO: { pct: 0.03, checkedAt: "2026-12-01T12:00:00.000Z" } }, expenseOverrides: { BND: 0.04 } };
+    const r = parseBackup(exportBackup(d, now));
+    expect(r.ok && r.doc.expenseRatios).toEqual(d.expenseRatios);
+    expect(r.ok && r.doc.expenseOverrides).toEqual({ BND: 0.04 });
+    const old = JSON.parse(exportBackup(doc(), now));
+    delete old.expenseRatios;
+    delete old.expenseOverrides;
+    const restored = parseBackup(JSON.stringify(old));
+    expect(restored.ok && restored.doc.expenseRatios).toEqual({});
+    expect(restored.ok && restored.doc.expenseOverrides).toEqual({});
+  });
+});

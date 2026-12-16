@@ -5,8 +5,8 @@
 // anyone's portfolio is stored or read here. (Next.js itself checks that server actions are called
 // from this app's own pages.)
 
-import { BREAKDOWN_MAX_PER_REFRESH } from "@/config/market";
-import { fetchBreakdowns, fetchFundCategory, fetchProfiles, type BreakdownStatus, type FetchStatus } from "@/lib/market/fmp";
+import { BREAKDOWN_MAX_PER_REFRESH, EXPENSE_MAX_PER_REFRESH } from "@/config/market";
+import { fetchBreakdowns, fetchExpenseRatios, fetchFundCategory, fetchProfiles, type BreakdownStatus, type FetchStatus } from "@/lib/market/fmp";
 import type { MarketProfile } from "@/lib/market/profile";
 import type { FundRequest } from "@/lib/market/breakdown";
 import type { EtfBreakdown } from "@/lib/portfolio/types";
@@ -66,4 +66,25 @@ export async function fetchBreakdownsAction(funds: FundRequest[]): Promise<Break
   if (clean.length === 0) return { status: "ok", breakdowns: {} };
   const result = await fetchBreakdowns(clean);
   return { status: result.status, breakdowns: Object.fromEntries(result.breakdowns) };
+}
+
+export interface ExpenseFetchResult {
+  status: BreakdownStatus;
+  /** Only funds the provider answered for: the expense ratio in percent a year, or null when it answered with none. */
+  ratios: Record<string, number | null>;
+}
+
+/** Expense ratios for a few funds (the weekly refresh, Portfolio Health). Stateless, like the other lookups. */
+export async function fetchExpenseRatiosAction(tickers: string[]): Promise<ExpenseFetchResult> {
+  const clean = [
+    ...new Set(
+      (Array.isArray(tickers) ? tickers : [])
+        .filter((t): t is string => typeof t === "string")
+        .map((t) => t.trim().toUpperCase())
+        .filter((t) => TICKER.test(t)),
+    ),
+  ].slice(0, EXPENSE_MAX_PER_REFRESH);
+  if (clean.length === 0) return { status: "ok", ratios: {} };
+  const result = await fetchExpenseRatios(clean);
+  return { status: result.status, ratios: Object.fromEntries(result.ratios) };
 }
